@@ -28,6 +28,7 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
         private int _deviceCodeExpiresIn;
         private int _deviceCodeInterval;
         private TokenData _currentTokenData;
+        private readonly System.Threading.SemaphoreSlim _pollGate = new System.Threading.SemaphoreSlim(1, 1);
 
         private class TokenData
         {
@@ -184,14 +185,29 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
                 return (false, "No device flow in progress", false);
             }
 
+            if (!_pollGate.Wait(0))
+            {
+                return (false, "Checking GitHub authorization...", true);
+            }
+
             try
             {
-                // Poll the device flow token endpoint using the stored response
-                var token = await _client.Oauth.CreateAccessTokenForDeviceFlow(ClientId, _currentDeviceFlowResponse);
+                // Poll the device flow token endpoint using the stored response. The UI polls
+                // every few seconds; cap the request so a stalled GitHub call cannot leave the
+                // dialog showing the device code forever.
+                var tokenTask = _client.Oauth.CreateAccessTokenForDeviceFlow(ClientId, _currentDeviceFlowResponse);
+                if (await Task.WhenAny(tokenTask, Task.Delay(TimeSpan.FromSeconds(15))) != tokenTask)
+                {
+                    _ = tokenTask.ContinueWith(task => { var ignored = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                    return (false, "GitHub is taking too long to respond. Still checking...", true);
+                }
+
+                var token = await tokenTask;
 
                 // Check for errors
                 if (!string.IsNullOrEmpty(token.Error))
                 {
+                    Console.Error.WriteLine($"Gallery auth poll: {token.Error} {token.ErrorDescription}");
                     if (token.Error == "authorization_pending" || token.Error == "slow_down")
                     {
                         // User hasn't authorized yet or we need to slow down polling
@@ -232,6 +248,7 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
                 _currentDeviceFlowResponse = null;
                 SaveToken(token.AccessToken, token.RefreshToken, token.ExpiresIn);
 
+                Console.Error.WriteLine($"Gallery auth poll: signed in as {_currentUsername}");
                 return (true, $"Successfully authenticated as {_currentUsername}", false);
             }
             catch (ApiException apiEx) when (apiEx.StatusCode == System.Net.HttpStatusCode.BadRequest)
@@ -267,9 +284,14 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
             }
             catch (Exception ex)
             {
+                Console.Error.WriteLine($"Gallery auth poll failed: {ex}");
                 // Keep the device flow alive so the UI can display the failure and retry the
                 // poll instead of silently waiting forever.
                 return (false, $"Authentication failed: {ex.Message}", true);
+            }
+            finally
+            {
+                _pollGate.Release();
             }
         }
 
@@ -277,10 +299,18 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
         {
             try
             {
-                var user = await _client.User.Current();
-                if (!string.IsNullOrWhiteSpace(user.Login))
+                var userTask = _client.User.Current();
+                if (await Task.WhenAny(userTask, Task.Delay(TimeSpan.FromSeconds(10))) == userTask)
                 {
-                    return user.Login;
+                    var user = await userTask;
+                    if (!string.IsNullOrWhiteSpace(user.Login))
+                    {
+                        return user.Login;
+                    }
+                }
+                else
+                {
+                    _ = userTask.ContinueWith(task => { var ignored = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
                 }
             }
             catch
@@ -291,7 +321,7 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
 
             try
             {
-                using (var http = new HttpClient())
+                using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
                 {
                     http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
                     http.DefaultRequestHeaders.UserAgent.ParseAdd("Rnwood.Dataverse.Data.PowerShell");
