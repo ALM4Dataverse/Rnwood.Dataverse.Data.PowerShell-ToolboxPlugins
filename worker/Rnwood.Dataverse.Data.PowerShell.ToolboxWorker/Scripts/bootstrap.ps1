@@ -222,7 +222,10 @@ try {
     $global:ConfirmPreference = 'Medium'
 
     $accessTokenPath = Join-Path $WorkspaceDirectory 'access-token.txt'
+    $tokenAttempted = $false
     if ((Test-Path $accessTokenPath) -and -not [string]::IsNullOrWhiteSpace($ConnectionUrl)) {
+        $tokenAttempted = $true
+        Write-RnwoodWorkspaceStatus -State 'connecting'
         try {
             $accessToken = (Get-Content -LiteralPath $accessTokenPath -Raw).Trim()
             Remove-Item -LiteralPath $accessTokenPath -Force -Confirm:$false -ErrorAction SilentlyContinue
@@ -241,7 +244,9 @@ try {
         }
     }
 
-    Write-RnwoodWorkspaceStatus -State 'ready'
+    if (-not $tokenAttempted) {
+        Write-RnwoodWorkspaceStatus -State 'ready'
+    }
     Write-Host 'Module ready. Ctrl+Space completes commands; use the editor for multi-line scripts.' -ForegroundColor DarkGray
     Write-Host 'Confirmation: Standard (ConfirmPreference = Medium). Destructive commands will prompt.' -ForegroundColor Green
     Write-Host 'Use Set-RnwoodWorkspaceConfirmation -Level PowerShellDefault (or None) to change it; Reset-RnwoodWorkspaceConfirmation restores Standard.' -ForegroundColor DarkGray

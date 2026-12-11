@@ -301,7 +301,7 @@ export default function App() {
     }, [activeTerminal, addTerminal, waitForTerminal]);
 
     useEffect(() => {
-        if (!connection || connection.name === "Smoke Environment" || connection.state === "connected") {
+        if (!connection || connection.name === "Smoke Environment" || connection.state === "connected" || connection.state === "connecting") {
             return;
         }
         if (!activeTerminal || !readyTerminals.has(activeTerminal)) {
