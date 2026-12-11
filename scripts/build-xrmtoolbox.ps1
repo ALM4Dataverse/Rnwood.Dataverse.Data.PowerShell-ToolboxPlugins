@@ -1,5 +1,5 @@
 param(
-    [string]$ModuleVersion = "3.5.5",
+    [string]$ModuleVersion = "4.0.0",
     [string]$Version = "1.0.0",
     [switch]$SkipModuleDownload
 )
@@ -28,6 +28,17 @@ if (-not $SkipModuleDownload) {
         New-Item -ItemType Directory -Force -Path $extracted | Out-Null
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [System.IO.Compression.ZipFile]::ExtractToDirectory($nupkg, $extracted)
+    }
+
+    # The gallery redirects an unknown version to the latest stable one. Reject a cached
+    # package whose manifest does not match the requested version.
+    $manifestPath = Join-Path $extracted "Rnwood.Dataverse.Data.PowerShell.psd1"
+    $manifestVersion = [regex]::Match(
+        (Get-Content $manifestPath -Raw),
+        '(?m)^\s*ModuleVersion\s*=\s*[''"]([^''"]+)[''"]'
+    ).Groups[1].Value
+    if ($manifestVersion -ne $ModuleVersion) {
+        throw "The cached module $extracted contains version '$manifestVersion' but '$ModuleVersion' was requested. Delete '$nupkg' and '$extracted' and retry."
     }
 
     if (Test-Path $moduleDirectory) { Remove-Item -Recurse -Force $moduleDirectory }

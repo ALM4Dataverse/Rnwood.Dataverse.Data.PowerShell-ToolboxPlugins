@@ -1,5 +1,5 @@
 param(
-    [string]$ModuleVersion = "3.5.5",
+    [string]$ModuleVersion = "4.0.0",
     [string]$ModulePath = $env:RNWOOD_MODULE_PATH,
     [switch]$SkipNpm,
     [switch]$SkipModuleDownload
@@ -103,6 +103,18 @@ else {
         New-Item -ItemType Directory -Force -Path $extracted | Out-Null
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [System.IO.Compression.ZipFile]::ExtractToDirectory($nupkg, $extracted)
+    }
+
+    # The gallery redirects an unknown version to the latest stable one. Reject a cached
+    # package whose manifest does not match the requested version, otherwise a failed
+    # download can silently pin an older module under the new version's name.
+    $manifestPath = Join-Path $extracted "Rnwood.Dataverse.Data.PowerShell.psd1"
+    $manifestVersion = [regex]::Match(
+        (Get-Content $manifestPath -Raw),
+        '(?m)^\s*ModuleVersion\s*=\s*[''"]([^''"]+)[''"]'
+    ).Groups[1].Value
+    if ($manifestVersion -ne $ModuleVersion) {
+        throw "The cached module $extracted contains version '$manifestVersion' but '$ModuleVersion' was requested. Delete '$nupkg' and '$extracted' and retry."
     }
 
     Copy-Item -Path (Join-Path $extracted "*.psd1") -Destination $moduleOutput -Force
