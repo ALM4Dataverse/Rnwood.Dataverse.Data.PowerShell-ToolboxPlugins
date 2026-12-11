@@ -11,8 +11,11 @@
 
 - `pptb/powershell-workspace/` - the tool loaded by ToolBox.
 - `workspace/` - the workspace UI served by the worker.
-- `worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/` - .NET 10 worker.
+- `worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/` - .NET 10 worker and gallery API.
+- `shared/Rnwood.Dataverse.Data.PowerShell.ScriptGallery/` - shared GitHub Discussions client.
+- `xrmtoolbox/` - migrated XrmToolBox plugin, loader and host projects.
 - `scripts/build.ps1` - complete build and worker pack.
+- `scripts/build-xrmtoolbox.ps1` - XrmToolBox module payload and NuGet pack.
 - `tests/worker-smoke.mjs` - starts the worker over the real JSON-RPC protocol and exercises the
   workspace API, terminal, completion and help.
 - `tests/pptb-e2e.mjs` - launches a Power Platform ToolBox developer build, loads the local tool,
@@ -65,7 +68,11 @@ The smoke test verifies:
 - running a script through the session API;
 - module completion;
 - command help;
+- gallery authentication state;
 - stop.
+
+The XrmToolBox package keeps the published `Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader`
+ID. CI builds it on Windows and publishes it on GitHub releases through NuGet trusted publishing.
 
 ## Load in Power Platform ToolBox
 

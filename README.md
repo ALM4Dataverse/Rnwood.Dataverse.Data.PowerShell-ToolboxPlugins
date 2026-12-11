@@ -9,6 +9,8 @@ The tool is **Dataverse PowerShell Scripting Workspace**. It gives you:
 - an interactive PowerShell 7 console with tabs;
 - a Monaco script editor with live module completion, Run, Open and Save;
 - a help browser with syntax, parameters and examples from the loaded module;
+- a GitHub Discussions script gallery with search, tags, detail, comments, voting, submit/edit and
+  load-to-editor;
 - automatic use of the Dataverse environment selected in ToolBox;
 - the released Rnwood module bundled in a .NET 10 worker, so there is no separate module install.
 
@@ -74,8 +76,12 @@ PowerShell prompts; use the editor when you want a reviewed script.
 - `pptb/powershell-workspace/` - Power Platform ToolBox tool (React + Vite).
 - `workspace/` - the loopback workspace UI served by the worker (Monaco + xterm.js).
 - `worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/` - .NET 10 worker, HTTP/WebSocket host,
-  PowerShell sessions and completion host.
+  PowerShell sessions, completion host and gallery API.
+- `shared/Rnwood.Dataverse.Data.PowerShell.ScriptGallery/` - shared GitHub Discussions gallery
+  client and models used by ToolBox and the XrmToolBox plugin.
+- `xrmtoolbox/` - the migrated XrmToolBox plugin loader, plugin and host projects.
 - `scripts/build.ps1` - builds the UI, prepares the module payload and packs the worker.
+- `scripts/build-xrmtoolbox.ps1` - prepares the module payload and packs the XrmToolBox NuGet package.
 - `tests/` - worker smoke test.
 - `docs/development.md` - build, test and local ToolBox instructions.
 
@@ -91,6 +97,12 @@ The build downloads the pinned `Rnwood.Dataverse.Data.PowerShell` module from Po
 creates `artifacts/worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker.0.1.0.nupkg`.
 
 Set `RNWOOD_MODULE_PATH` to a local module build to skip the download.
+
+The migrated XrmToolBox package keeps the existing NuGet package ID and is built on Windows with:
+
+```powershell
+pwsh -NoProfile -File scripts/build-xrmtoolbox.ps1 -Version 3.5.5
+```
 
 ## License
 

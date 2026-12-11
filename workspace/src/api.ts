@@ -109,6 +109,44 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return (await response.json()) as T;
 }
 
+export interface GalleryComment {
+    id: string;
+    body: string;
+    author: string;
+    createdAt: string;
+    replies?: GalleryComment[];
+}
+
+export interface GalleryItem {
+    id: string;
+    number: number;
+    title: string;
+    body: string;
+    author: string;
+    createdAt: string;
+    updatedAt: string;
+    upvoteCount: number;
+    commentCount: number;
+    tags: string[];
+    comments?: GalleryComment[];
+    isClosed: boolean;
+    thumbsUpCount: number;
+    thumbsDownCount: number;
+    totalReactionCount: number;
+}
+
+export interface GalleryAuthState {
+    authenticated: boolean;
+    username?: string | null;
+}
+
+export interface GallerySave {
+    title: string;
+    description: string;
+    script: string;
+    tags: string[];
+}
+
 export const api = {
     token,
     status: () => request<WorkspaceStatus>("/api/status"),
@@ -134,6 +172,51 @@ export const api = {
         request<{ ok: boolean }>(`/api/sessions/${sessionId}/command`, {
             method: "POST",
             body: JSON.stringify({ command }),
+        }),
+    galleryAuth: () => request<GalleryAuthState>("/api/gallery/auth"),
+    galleryDevice: () =>
+        request<{ success: boolean; message: string; userCode: string; verificationUri: string }>("/api/gallery/auth/device", {
+            method: "POST",
+        }),
+    galleryPoll: () =>
+        request<{ success: boolean; message: string; pending: boolean; username?: string }>("/api/gallery/auth/poll", {
+            method: "POST",
+        }),
+    galleryToken: (token: string) =>
+        request<{ success: boolean; message: string; username?: string }>("/api/gallery/auth/token", {
+            method: "POST",
+            body: JSON.stringify({ token }),
+        }),
+    galleryLogout: () => request<{ ok: boolean }>("/api/gallery/auth/logout", { method: "POST" }),
+    galleryTags: () => request<{ items: string[] }>("/api/gallery/tags"),
+    galleryItems: (search: string, tags: string[], mine: boolean) => {
+        const query = new URLSearchParams();
+        if (search) query.set("search", search);
+        if (tags.length) query.set("tags", tags.join(","));
+        if (mine) query.set("mine", "true");
+        return request<{ items: GalleryItem[] }>(`/api/gallery/items?${query.toString()}`);
+    },
+    galleryItem: (number: number) => request<{ item: GalleryItem }>(`/api/gallery/items/${number}`),
+    galleryCreate: (save: GallerySave) =>
+        request<{ item: GalleryItem }>("/api/gallery/items", {
+            method: "POST",
+            body: JSON.stringify(save),
+        }),
+    galleryUpdate: (id: string, save: GallerySave) =>
+        request<{ ok: boolean }>("/api/gallery/items/update", {
+            method: "POST",
+            body: JSON.stringify({ id, ...save }),
+        }),
+    galleryUpvote: (id: string) =>
+        request<{ ok: boolean }>("/api/gallery/items/upvote", { method: "POST", body: JSON.stringify({ id }) }),
+    galleryReaction: (id: string, reaction: string) =>
+        request<{ ok: boolean }>("/api/gallery/items/reaction", { method: "POST", body: JSON.stringify({ id, reaction }) }),
+    galleryClose: (id: string) =>
+        request<{ ok: boolean }>("/api/gallery/items/close", { method: "POST", body: JSON.stringify({ id }) }),
+    galleryComment: (id: string, body: string, replyToId?: string) =>
+        request<{ ok: boolean }>("/api/gallery/items/comments", {
+            method: "POST",
+            body: JSON.stringify({ id, body, replyToId }),
         }),
 };
 

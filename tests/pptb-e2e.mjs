@@ -79,11 +79,29 @@ const app = await electron.launch({
 app.process().stdout?.on("data", (data) => console.log("[main]", data.toString()));
 app.process().stderr?.on("data", (data) => console.log("[main:err]", data.toString()));
 
-const page = await app.firstWindow();
+let page = await app.firstWindow();
 page.on("console", (message) => console.log(`[console:${message.type()}] ${message.text()}`));
 page.on("pageerror", (error) => console.log(`[pageerror] ${error.message}`));
 await page.waitForLoadState("domcontentloaded");
-await page.waitForFunction(() => Boolean(window.toolboxAPI?.getAllTools), null, { timeout: 60000 });
+
+const apiDeadline = Date.now() + 60000;
+while (Date.now() < apiDeadline) {
+    for (const candidate of app.windows()) {
+        try {
+            if (await candidate.evaluate(() => Boolean(window.toolboxAPI?.getAllTools))) {
+                page = candidate;
+                break;
+            }
+        } catch {
+            // Not the renderer window yet.
+        }
+    }
+    if (await page.evaluate(() => Boolean(window.toolboxAPI?.getAllTools)).catch(() => false)) {
+        break;
+    }
+    await page.waitForTimeout(1000);
+}
+await page.waitForFunction(() => Boolean(window.toolboxAPI?.getAllTools), null, { timeout: 10000 });
 await page.waitForTimeout(2000);
 
 let tools = [];
@@ -273,6 +291,21 @@ const workspaceDiagnostics = await app.evaluate(async ({ webContents }, { id, ur
     })`);
 }, { id: viewId, url: iframeSrc });
 console.log("workspace diagnostics:", workspaceDiagnostics);
+
+const galleryOpened = await app.evaluate(async ({ webContents }, { id, url }) => {
+    const view = webContents.fromId(id);
+    const frames = view.mainFrame.framesInSubtree ?? view.mainFrame.frames ?? [];
+    const frame = frames.find((candidate) => candidate.url === url);
+    if (!frame) return null;
+    return await frame.executeJavaScript(`(async () => {
+        const button = [...document.querySelectorAll("button")].find((candidate) => candidate.textContent.trim() === "Gallery");
+        if (!button) return "no gallery button";
+        button.click();
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return document.querySelector(".gallery-overlay")?.innerText.slice(0, 1200) ?? "no overlay";
+    })()`);
+}, { id: viewId, url: iframeSrc });
+console.log("gallery:", galleryOpened);
 
 const marker = path.join(os.tmpdir(), `pptb-ui-run-${Date.now()}.txt`);
 const runScript = `[System.IO.File]::WriteAllText('${marker.replace(/'/g, "''")}', 'ui-e2e-ok')`;

@@ -116,6 +116,9 @@ try {
     });
     console.log("help", help.status, await help.text());
 
+    const gallery = await fetch(`${base}/api/gallery/auth`, { headers: { "X-Workspace-Token": token } });
+    console.log("gallery auth", gallery.status, await gallery.text());
+
     ws.close();
 
     for (let attempt = 0; attempt < 40; attempt++) {

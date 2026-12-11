@@ -28,6 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\shared\Rnwood.Dataverse.Data.PowerShell.ScriptGallery\Rnwood.Dataverse.Data.PowerShell.ScriptGallery.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Scripts\bootstrap.ps1" />
     <EmbeddedResource Include="Scripts\completion-host.ps1" />
   </ItemGroup>

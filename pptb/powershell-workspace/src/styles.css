@@ -647,41 +647,6 @@ button:disabled {
     font-size: 13px;
 }
 
-.workspace-footer {
-    flex: 0 0 32px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 0 14px;
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 12px;
-}
-
-.footer-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-}
-
-.footer-actions .link-button {
-    margin-top: 0;
-}
-
-.status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--border-strong);
-}
-
-.status-dot.connected {
-    background: var(--success);
-}
-
 .connection-chip {
     display: inline-flex;
     align-items: center;
@@ -790,12 +755,6 @@ button:disabled {
         width: 100%;
     }
 
-    .workspace-footer {
-        flex-wrap: wrap;
-        height: auto;
-        min-height: 32px;
-        padding: 6px 12px;
-    }
 }
 
 .notice.warning {

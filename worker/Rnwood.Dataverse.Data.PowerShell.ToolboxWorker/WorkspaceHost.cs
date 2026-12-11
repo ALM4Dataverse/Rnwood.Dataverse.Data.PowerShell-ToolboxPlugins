@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Rnwood.Dataverse.Data.PowerShell.ScriptGallery;
 
 namespace Rnwood.Dataverse.Data.PowerShell.ToolboxWorker;
 
@@ -23,6 +24,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
     private readonly WorkspacePaths _paths = new();
     private readonly ConcurrentDictionary<string, PowerShellSession> _sessions = new();
     private readonly CompletionHost _completion = new();
+    private readonly GitHubService _gallery = new();
     private readonly CancellationTokenSource _cancellation = new();
     private readonly string _token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
         .TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -238,6 +240,12 @@ internal sealed class WorkspaceHost : IAsyncDisposable
     {
         var request = context.Request;
         var response = context.Response;
+
+        if (path.StartsWith("/api/gallery", StringComparison.OrdinalIgnoreCase))
+        {
+            await HandleGalleryAsync(context, path, cancellationToken).ConfigureAwait(false);
+            return;
+        }
 
         if (path.Equals("/api/status", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "GET")
         {
@@ -552,6 +560,178 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         }
     }
 
+    private async Task HandleGalleryAsync(HttpListenerContext context, string path, CancellationToken cancellationToken)
+    {
+        var request = context.Request;
+        var response = context.Response;
+
+        try
+        {
+            if (path.Equals("/api/gallery/auth", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "GET")
+            {
+                await WriteJsonAsync(response, 200, new
+                {
+                    authenticated = _gallery.IsAuthenticated,
+                    username = _gallery.CurrentUsername
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            if (path.Equals("/api/gallery/auth/device", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "POST")
+            {
+                var result = await _gallery.InitiateDeviceFlowAsync().ConfigureAwait(false);
+                await WriteJsonAsync(response, 200, new
+                {
+                    success = result.Success,
+                    message = result.Message,
+                    userCode = result.UserCode,
+                    verificationUri = result.VerificationUri
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            if (path.Equals("/api/gallery/auth/poll", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "POST")
+            {
+                var result = await _gallery.PollDeviceFlowAsync().ConfigureAwait(false);
+                await WriteJsonAsync(response, 200, new
+                {
+                    success = result.Success,
+                    message = result.Message,
+                    pending = result.Pending,
+                    username = _gallery.CurrentUsername
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            if (path.Equals("/api/gallery/auth/token", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "POST")
+            {
+                var body = await ReadJsonAsync<GalleryTokenRequest>(request, cancellationToken).ConfigureAwait(false);
+                if (body == null || String.IsNullOrWhiteSpace(body.Token))
+                {
+                    await WriteJsonAsync(response, 400, new { error = "A GitHub token is required." }).ConfigureAwait(false);
+                    return;
+                }
+                var result = await _gallery.AuthenticateWithTokenAsync(body.Token).ConfigureAwait(false);
+                await WriteJsonAsync(response, 200, new { success = result.Success, message = result.Message, username = _gallery.CurrentUsername }).ConfigureAwait(false);
+                return;
+            }
+
+            if (path.Equals("/api/gallery/auth/logout", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "POST")
+            {
+                _gallery.Logout();
+                await WriteJsonAsync(response, 200, new { ok = true }).ConfigureAwait(false);
+                return;
+            }
+
+            if (path.Equals("/api/gallery/tags", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "GET")
+            {
+                var tags = await _gallery.GetAvailableTagsAsync().ConfigureAwait(false);
+                await WriteJsonAsync(response, 200, new { items = tags }).ConfigureAwait(false);
+                return;
+            }
+
+            if (path.Equals("/api/gallery/items", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "GET")
+            {
+                var query = request.QueryString;
+                var tags = (query["tags"] ?? "")
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .ToList();
+                var items = await _gallery.GetDiscussionsAsync(query["search"], tags, String.Equals(query["mine"], "true", StringComparison.OrdinalIgnoreCase)).ConfigureAwait(false);
+                await WriteJsonAsync(response, 200, new { items }).ConfigureAwait(false);
+                return;
+            }
+
+            if (path.Equals("/api/gallery/items", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "POST")
+            {
+                var body = await ReadJsonAsync<GallerySaveRequest>(request, cancellationToken).ConfigureAwait(false);
+                if (body == null || String.IsNullOrWhiteSpace(body.Title) || String.IsNullOrWhiteSpace(body.Script))
+                {
+                    await WriteJsonAsync(response, 400, new { error = "A title and script are required." }).ConfigureAwait(false);
+                    return;
+                }
+                var item = await _gallery.CreateDiscussionAsync(body.Title, BuildGalleryBody(body.Description, body.Script), body.Tags ?? new List<string>()).ConfigureAwait(false);
+                await WriteJsonAsync(response, 200, new { item }).ConfigureAwait(false);
+                return;
+            }
+
+            if (path.Equals("/api/gallery/items/update", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "POST")
+            {
+                var body = await ReadJsonAsync<GalleryUpdateRequest>(request, cancellationToken).ConfigureAwait(false);
+                if (body == null || String.IsNullOrWhiteSpace(body.Id) || String.IsNullOrWhiteSpace(body.Title) || String.IsNullOrWhiteSpace(body.Script))
+                {
+                    await WriteJsonAsync(response, 400, new { error = "A discussion id, title and script are required." }).ConfigureAwait(false);
+                    return;
+                }
+                await _gallery.UpdateDiscussionAsync(body.Id, body.Title, BuildGalleryBody(body.Description, body.Script), body.Tags ?? new List<string>()).ConfigureAwait(false);
+                await WriteJsonAsync(response, 200, new { ok = true }).ConfigureAwait(false);
+                return;
+            }
+
+            if (path.StartsWith("/api/gallery/items/", StringComparison.OrdinalIgnoreCase))
+            {
+                var suffix = path.Substring("/api/gallery/items/".Length).Trim('/');
+                var parts = suffix.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+                if (parts.Length == 1 && Int32.TryParse(parts[0], out var number) && request.HttpMethod == "GET")
+                {
+                    var item = await _gallery.GetDiscussionAsync(number).ConfigureAwait(false);
+                    await WriteJsonAsync(response, 200, new { item }).ConfigureAwait(false);
+                    return;
+                }
+
+                if (parts.Length == 2 && request.HttpMethod == "POST")
+                {
+                    var action = parts[1].ToLowerInvariant();
+                    var body = await ReadJsonAsync<GalleryActionRequest>(request, cancellationToken).ConfigureAwait(false);
+                    if (body == null || String.IsNullOrWhiteSpace(body.Id))
+                    {
+                        await WriteJsonAsync(response, 400, new { error = "A discussion id is required." }).ConfigureAwait(false);
+                        return;
+                    }
+
+                    switch (action)
+                    {
+                        case "upvote":
+                            await _gallery.UpvoteDiscussionAsync(body.Id).ConfigureAwait(false);
+                            break;
+                        case "reaction":
+                            await _gallery.AddReactionAsync(body.Id, body.Reaction ?? "THUMBS_DOWN").ConfigureAwait(false);
+                            break;
+                        case "close":
+                            await _gallery.CloseDiscussionAsync(body.Id).ConfigureAwait(false);
+                            break;
+                        case "comments":
+                            if (String.IsNullOrWhiteSpace(body.Body))
+                            {
+                                await WriteJsonAsync(response, 400, new { error = "A comment body is required." }).ConfigureAwait(false);
+                                return;
+                            }
+                            await _gallery.AddCommentAsync(body.Id, body.Body, body.ReplyToId).ConfigureAwait(false);
+                            break;
+                        default:
+                            await WriteJsonAsync(response, 404, new { error = "Unknown gallery action." }).ConfigureAwait(false);
+                            return;
+                    }
+
+                    await WriteJsonAsync(response, 200, new { ok = true }).ConfigureAwait(false);
+                    return;
+                }
+            }
+
+            await WriteJsonAsync(response, 404, new { error = "Unknown gallery endpoint." }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await WriteJsonAsync(response, 400, new { error = ex.Message }).ConfigureAwait(false);
+        }
+    }
+
+    private static string BuildGalleryBody(string? description, string script)
+    {
+        var text = (description ?? "").Trim();
+        return String.IsNullOrEmpty(text) ? $"```powershell\n{script}\n```" : $"{text}\n\n```powershell\n{script}\n```";
+    }
+
     private async Task ServeStaticAsync(HttpListenerResponse response, string path)
     {
         var relative = path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
@@ -760,6 +940,14 @@ internal sealed class WorkspaceHost : IAsyncDisposable
 
         try
         {
+            _gallery.Dispose();
+        }
+        catch
+        {
+        }
+
+        try
+        {
             if (_acceptTask != null)
                 await _acceptTask.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         }
@@ -791,6 +979,32 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         public string? Script { get; set; }
         public string? Command { get; set; }
         public bool SendBlock { get; set; }
+    }
+
+    private sealed class GalleryTokenRequest
+    {
+        public string? Token { get; set; }
+    }
+
+    private class GallerySaveRequest
+    {
+        public string? Title { get; set; }
+        public string? Description { get; set; }
+        public string? Script { get; set; }
+        public List<string>? Tags { get; set; }
+    }
+
+    private sealed class GalleryUpdateRequest : GallerySaveRequest
+    {
+        public string? Id { get; set; }
+    }
+
+    private sealed class GalleryActionRequest
+    {
+        public string? Id { get; set; }
+        public string? Body { get; set; }
+        public string? ReplyToId { get; set; }
+        public string? Reaction { get; set; }
     }
 
 }

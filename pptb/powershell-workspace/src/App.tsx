@@ -13,13 +13,6 @@ interface WorkspaceStartResult {
     port: number;
 }
 
-interface RemoteState {
-    connected?: boolean;
-    connectionName?: string;
-    terminals?: number;
-    completion?: string;
-}
-
 function describeWorkerError(error: unknown): string {
     const raw = error instanceof Error ? error.message : String(error);
     const message = raw.toLowerCase();
@@ -104,10 +97,7 @@ export default function App() {
     const [error, setError] = useState<string | null>(null);
     const [errorDetails, setErrorDetails] = useState<string | null>(null);
     const [workspaceUrl, setWorkspaceUrl] = useState<string | null>(null);
-    const [workspacePort, setWorkspacePort] = useState<number | null>(null);
-    const [workspaceConnectionName, setWorkspaceConnectionName] = useState<string | null>(null);
     const [iframeReady, setIframeReady] = useState(false);
-    const [remoteState, setRemoteState] = useState<RemoteState | null>(null);
     const sessionRef = useRef<HostWorkerSession | null>(null);
     const frameRef = useRef<HTMLIFrameElement>(null);
 
@@ -161,9 +151,7 @@ export default function App() {
 
     useEffect(() => {
         const handler = (event: MessageEvent) => {
-            const data = event.data as
-                | { source?: string; type?: string; url?: string; state?: RemoteState }
-                | null;
+            const data = event.data as { source?: string; type?: string; url?: string } | null;
             if (!data || data.source !== "rnwood-workspace") {
                 return;
             }
@@ -173,8 +161,6 @@ export default function App() {
                 void host.openExternal(data.url).catch(() => {
                     // Ignore malformed links from the workspace.
                 });
-            } else if (data.type === "state" && data.state) {
-                setRemoteState(data.state);
             }
         };
         window.addEventListener("message", handler);
@@ -186,10 +172,7 @@ export default function App() {
             const session = sessionRef.current;
             sessionRef.current = null;
             setWorkspaceUrl(null);
-            setWorkspacePort(null);
-            setWorkspaceConnectionName(null);
             setIframeReady(false);
-            setRemoteState(null);
             if (session) {
                 try {
                     await session.request("workspace/stop");
@@ -244,8 +227,6 @@ export default function App() {
 
             setStartMessage("Waiting for the workspace to become ready…");
             const url = validateStartResult(result);
-            setWorkspacePort(result.port);
-            setWorkspaceConnectionName(result.connectionName || null);
             setWorkspaceUrl(url);
             await host.guardClose();
             setPhase("workspace");
@@ -281,6 +262,22 @@ export default function App() {
     const toggleTheme = useCallback(() => {
         setTheme((current) => (current === "dark" ? "light" : "dark"));
     }, []);
+
+    useEffect(() => {
+        const handler = (event: MessageEvent) => {
+            const data = event.data as { source?: string; type?: string } | null;
+            if (!data || data.source !== "rnwood-workspace") {
+                return;
+            }
+            if (data.type === "toggle-theme") {
+                toggleTheme();
+            } else if (data.type === "stop-workspace") {
+                void stopWorkspace("prepare");
+            }
+        };
+        window.addEventListener("message", handler);
+        return () => window.removeEventListener("message", handler);
+    }, [stopWorkspace, toggleTheme]);
 
     if (!host.isAvailable || !host.isDesktop) {
         return (
@@ -526,8 +523,6 @@ export default function App() {
     }
 
     const frameUrl = workspaceUrl ?? "";
-    const activeConnectionName = remoteState?.connectionName || workspaceConnectionName || connection?.name || "Dataverse";
-    const connected = remoteState?.connected === true;
 
     return (
         <div className="app-shell workspace-shell">
@@ -552,29 +547,6 @@ export default function App() {
                     }}
                 />
             </main>
-            <footer className="workspace-footer">
-                <div className="footer-actions">
-                    <span className={`status-dot ${connected ? "connected" : ""}`} />
-                    <span>
-                        {connected ? `Connected to ${activeConnectionName}` : `Sign in from the workspace · ${activeConnectionName}`}
-                    </span>
-                    {remoteState?.completion ? <span className="muted">· Completion {remoteState.completion}</span> : null}
-                    {workspacePort ? <span className="muted">· port {workspacePort}</span> : null}
-                </div>
-                <div className="footer-actions">
-                    <button
-                        type="button"
-                        className="icon-button"
-                        onClick={toggleTheme}
-                        aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-                    >
-                        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-                    </button>
-                    <button type="button" className="link-button danger" onClick={() => void stopWorkspace("prepare")}>
-                        Stop workspace
-                    </button>
-                </div>
-            </footer>
         </div>
     );
 }

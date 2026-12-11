@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, notifyParent, type ConnectionStatus, type HelpCommand, type HelpDetail, type ScriptTab, type WorkspaceStatus } from "./api";
 import { EditorPane } from "./components/EditorPane";
+import { GalleryPane } from "./components/GalleryPane";
 import { HelpPane } from "./components/HelpPane";
 import { TerminalPane } from "./components/TerminalPane";
 
@@ -25,6 +26,31 @@ function initialScripts(): ScriptTab[] {
     return [{ id: newId(), title: "Untitled-1", content: DEFAULT_SCRIPT }];
 }
 
+function SunIcon() {
+    return (
+        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+            <circle cx="10" cy="10" r="3.5" fill="currentColor" />
+            <path d="M10 1v2M10 17v2M1 10h2M17 10h2M3.6 3.6l1.4 1.4M15 15l1.4 1.4M16.4 3.6L15 5M5 15l-1.4 1.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+    );
+}
+
+function MoonIcon() {
+    return (
+        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+            <path d="M16.5 12.5A7 7 0 0 1 7.5 3.5 7 7 0 1 0 16.5 12.5z" fill="currentColor" />
+        </svg>
+    );
+}
+
+function StopIcon() {
+    return (
+        <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+            <rect x="5" y="5" width="10" height="10" rx="2" fill="currentColor" />
+        </svg>
+    );
+}
+
 export default function App() {
     const [status, setStatus] = useState<WorkspaceStatus | null>(null);
     const [connection, setConnection] = useState<ConnectionStatus | null>(null);
@@ -45,6 +71,7 @@ export default function App() {
     const [helpError, setHelpError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [connectBusy, setConnectBusy] = useState(false);
+    const [galleryOpen, setGalleryOpen] = useState(false);
     const [leftWidth, setLeftWidth] = useState(64);
     const [editorHeight, setEditorHeight] = useState(42);
     const loadedScripts = useRef(false);
@@ -390,6 +417,13 @@ export default function App() {
 
     const connected = connection?.state === "connected";
 
+    const loadGalleryScript = (script: string, title: string) => {
+        const tab: ScriptTab = { id: newId(), title: title || "Gallery script", content: script };
+        setScripts((current) => [...current, tab]);
+        setActiveScript(tab.id);
+        setGalleryOpen(false);
+    };
+
     return (
         <div className="workspace-shell">
             <header className="workspace-header">
@@ -412,6 +446,21 @@ export default function App() {
                     <button type="button" className="button primary" onClick={() => void connect()} disabled={connectBusy}>
                         {connectBusy ? <span className="spinner" /> : null}
                         {connected ? "Reconnect" : "Connect"}
+                    </button>
+                    <button type="button" className="button subtle small-button" onClick={() => setGalleryOpen(true)}>
+                        Gallery
+                    </button>
+                    <button
+                        type="button"
+                        className="icon-button"
+                        onClick={() => notifyParent({ type: "toggle-theme" })}
+                        aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                    >
+                        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+                    </button>
+                    <button type="button" className="button subtle small-button" onClick={() => notifyParent({ type: "stop-workspace" })}>
+                        <StopIcon />
+                        Stop
                     </button>
                 </div>
             </header>
@@ -596,13 +645,7 @@ export default function App() {
                 />
             </div>
 
-            <footer className="workspace-footer">
-                <span>{status?.workspaceDirectory ?? "Loading workspace…"}</span>
-                <span>
-                    {status?.completion.moduleVersion ? `Module ${status.completion.moduleVersion}` : "Module loading…"}
-                    {status?.port ? ` (port ${status.port})` : ""}
-                </span>
-            </footer>
+            {galleryOpen ? <GalleryPane onClose={() => setGalleryOpen(false)} onLoadScript={loadGalleryScript} /> : null}
         </div>
     );
 }

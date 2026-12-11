@@ -3,6 +3,8 @@ dist/
 artifacts/
 worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/module/
 worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/wwwroot/
+xrmtoolbox/Plugin/module/
+xrmtoolbox/Plugin/bundled/
 worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/bin/
 worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/obj/
 **/bin/
