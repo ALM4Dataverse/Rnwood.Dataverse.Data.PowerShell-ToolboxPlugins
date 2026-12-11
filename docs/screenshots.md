@@ -9,6 +9,7 @@ signed-out and error states, before a pull request is merged.
 | --- | --- | --- |
 | ToolBox starting / consent | `docs/images/screens/pptb-starting.png` | Worker startup, consent or error copy changes |
 | ToolBox workspace | `docs/images/screens/pptb-workspace.png` | Header, editor, terminal, help or theme changes |
+| ToolBox workspace — changed connection | `docs/images/screens/pptb-connections.png` | Console tab, connection switch or Run behavior changes |
 | ToolBox console completion | `docs/images/screens/pptb-completion.png` | Completion popup or terminal input changes |
 | ToolBox gallery — signed out | `docs/images/screens/pptb-gallery-signin.png` | Sign-in prompt or auth copy changes |
 | ToolBox gallery — list | `docs/images/screens/pptb-gallery.png` | Gallery layout, list cards or filters change |

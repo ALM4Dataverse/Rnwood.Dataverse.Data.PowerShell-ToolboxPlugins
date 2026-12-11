@@ -14,6 +14,8 @@ export interface TerminalInfo {
     id: string;
     title: string;
     pid?: number;
+    connectionName?: string;
+    connectionUrl?: string;
     startedAt?: string;
 }
 
@@ -37,11 +39,14 @@ export interface WorkspaceStatus {
     startedAt: string;
 }
 
+export type ConfirmPreference = "None" | "Low" | "Medium" | "High";
+
 export interface ScriptTab {
     id: string;
     title: string;
     content: string;
     path?: string;
+    confirmPreference?: ConfirmPreference;
 }
 
 export interface CompletionItem {
@@ -170,10 +175,10 @@ export const api = {
             method: "PUT",
             body: JSON.stringify(tabs),
         }),
-    runScript: (sessionId: string, script: string) =>
+    runScript: (sessionId: string, script: string, confirmPreference?: string) =>
         request<{ ok: boolean; path: string }>(`/api/sessions/${sessionId}/run`, {
             method: "POST",
-            body: JSON.stringify({ script, sendBlock: true }),
+            body: JSON.stringify({ script, sendBlock: true, confirmPreference }),
         }),
     sendCommand: (sessionId: string, command: string) =>
         request<{ ok: boolean }>(`/api/sessions/${sessionId}/command`, {

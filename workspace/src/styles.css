@@ -450,6 +450,10 @@ kbd {
     text-overflow: ellipsis;
 }
 
+.console-pane .tab {
+    max-width: 300px;
+}
+
 .tab-close {
     display: inline-grid;
     place-items: center;

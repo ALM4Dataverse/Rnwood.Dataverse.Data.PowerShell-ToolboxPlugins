@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Button, FluentProvider, Tooltip, webDarkTheme, webLightTheme } from "@fluentui/react-components";
+import { Badge, Button, Dropdown, FluentProvider, Option, Tooltip, webDarkTheme, webLightTheme } from "@fluentui/react-components";
 import {
     AppsRegular,
     BroomRegular,
@@ -11,7 +11,7 @@ import {
     PlugConnectedRegular,
     SaveRegular,
 } from "@fluentui/react-icons";
-import { api, notifyParent, type ConnectionStatus, type HelpCommand, type HelpDetail, type ScriptTab, type WorkspaceStatus } from "./api";
+import { api, notifyParent, type ConfirmPreference, type ConnectionStatus, type HelpCommand, type HelpDetail, type ScriptTab, type WorkspaceStatus } from "./api";
 import { EditorPane } from "./components/EditorPane";
 import { GalleryPane } from "./components/GalleryPane";
 import { HelpPane } from "./components/HelpPane";
@@ -20,6 +20,8 @@ import { TerminalPane } from "./components/TerminalPane";
 interface TerminalTab {
     id: string;
     title: string;
+    connectionName?: string;
+    connectionUrl?: string;
 }
 
 const DEFAULT_SCRIPT = `# Welcome to the Dataverse PowerShell Scripting Workspace
@@ -35,7 +37,7 @@ function newId(): string {
 }
 
 function initialScripts(): ScriptTab[] {
-    return [{ id: newId(), title: "Untitled-1", content: DEFAULT_SCRIPT }];
+    return [{ id: newId(), title: "Untitled-1", content: DEFAULT_SCRIPT, confirmPreference: "Medium" }];
 }
 
 export default function App() {
@@ -66,6 +68,9 @@ export default function App() {
     const workspaceRef = useRef<HTMLDivElement>(null);
     const leftRef = useRef<HTMLDivElement>(null);
     const terminalCounter = useRef(1);
+    const readyTerminalsRef = useRef<Set<string>>(new Set());
+    const currentConnectionNameRef = useRef<string | undefined>(undefined);
+    readyTerminalsRef.current = readyTerminals;
     const activeScriptTab = scripts.find((tab) => tab.id === activeScript) ?? scripts[0];
 
     useEffect(() => {
@@ -88,7 +93,8 @@ export default function App() {
     const addTerminal = useCallback((): string => {
         const id = newId();
         const title = `PowerShell ${terminalCounter.current++}`;
-        setTerminals((current) => [...current, { id, title }]);
+        const connectionName = currentConnectionNameRef.current;
+        setTerminals((current) => [...current, { id, title, connectionName }]);
         setActiveTerminal(id);
         return id;
     }, []);
@@ -97,6 +103,27 @@ export default function App() {
         addTerminal();
         // Start with one interactive session.
         // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const applyStatus = useCallback((result: WorkspaceStatus) => {
+        setStatus(result);
+        setConnection(result.connection);
+        setCompletionState(result.completion.state);
+        setCompletionError(result.completion.error ?? null);
+        currentConnectionNameRef.current = result.connectionName;
+        const sessions = new Map(result.terminals.map((terminal) => [terminal.id, terminal]));
+        setTerminals((current) => {
+            let changed = false;
+            const next = current.map((tab) => {
+                const info = sessions.get(tab.id);
+                if (info && (tab.connectionName !== info.connectionName || tab.connectionUrl !== info.connectionUrl)) {
+                    changed = true;
+                    return { ...tab, connectionName: info.connectionName, connectionUrl: info.connectionUrl };
+                }
+                return tab;
+            });
+            return changed ? next : current;
+        });
     }, []);
 
     useEffect(() => {
@@ -108,13 +135,11 @@ export default function App() {
                     return;
                 }
                 const loaded = Array.isArray(scriptsResult) && scriptsResult.length > 0 ? scriptsResult : initialScripts();
-                setScripts(loaded);
-                setActiveScript((current) => current || loaded[0].id);
+                const normalized = loaded.map((tab) => ({ ...tab, confirmPreference: tab.confirmPreference ?? "Medium" }));
+                setScripts(normalized);
+                setActiveScript((current) => current || normalized[0].id);
                 loadedScripts.current = true;
-                setStatus(statusResult);
-                setConnection(statusResult.connection);
-                setCompletionState(statusResult.completion.state);
-                setCompletionError(statusResult.completion.error ?? null);
+                applyStatus(statusResult);
             } catch (error) {
                 if (!cancelled) {
                     setNotice(error instanceof Error ? error.message : String(error));
@@ -130,10 +155,7 @@ export default function App() {
                 if (cancelled) {
                     return;
                 }
-                setStatus(result);
-                setConnection(result.connection);
-                setCompletionState(result.completion.state);
-                setCompletionError(result.completion.error ?? null);
+                applyStatus(result);
             } catch {
                 // The worker may be stopping.
             }
@@ -143,7 +165,7 @@ export default function App() {
             cancelled = true;
             window.clearInterval(timer);
         };
-    }, []);
+    }, [applyStatus]);
 
     useEffect(() => {
         if (!loadedScripts.current) {
@@ -221,10 +243,19 @@ export default function App() {
 
     const addScript = useCallback(() => {
         const count = scripts.length + 1;
-        const tab: ScriptTab = { id: newId(), title: `Untitled-${count}`, content: "" };
+        const tab: ScriptTab = { id: newId(), title: `Untitled-${count}`, content: "", confirmPreference: "Medium" };
         setScripts((current) => [...current, tab]);
         setActiveScript(tab.id);
     }, [scripts.length]);
+
+    const setConfirmPreference = useCallback((value: ConfirmPreference) => {
+        if (!activeScriptTab) {
+            return;
+        }
+        setScripts((current) =>
+            current.map((tab) => (tab.id === activeScriptTab.id ? { ...tab, confirmPreference: value } : tab)),
+        );
+    }, [activeScriptTab]);
 
     const closeScript = useCallback(
         (id: string) => {
@@ -263,7 +294,7 @@ export default function App() {
                 return;
             }
             const content = await file.text();
-            const tab: ScriptTab = { id: newId(), title: file.name, content, path: file.name };
+            const tab: ScriptTab = { id: newId(), title: file.name, content, path: file.name, confirmPreference: "Medium" };
             setScripts((current) => [...current, tab]);
             setActiveScript(tab.id);
         };
@@ -272,22 +303,26 @@ export default function App() {
 
     const waitForTerminal = useCallback(
         async (id: string): Promise<boolean> => {
-            for (let attempt = 0; attempt < 60; attempt++) {
-                if (readyTerminals.has(id)) {
+            for (let attempt = 0; attempt < 120; attempt++) {
+                if (readyTerminalsRef.current.has(id)) {
                     return true;
                 }
                 await new Promise((resolve) => window.setTimeout(resolve, 250));
             }
-            return readyTerminals.has(id);
+            return readyTerminalsRef.current.has(id);
         },
-        [readyTerminals],
+        [],
     );
 
     const connect = useCallback(async () => {
         setNotice(null);
         setConnectBusy(true);
         try {
-            const id = activeTerminal ?? addTerminal();
+            const activeTab = terminals.find((tab) => tab.id === activeTerminal);
+            const activeIsCurrent =
+                activeTab &&
+                (!activeTab.connectionName || !status?.connectionName || activeTab.connectionName === status.connectionName);
+            const id = activeIsCurrent && activeTerminal ? activeTerminal : addTerminal();
             const ready = await waitForTerminal(id);
             if (!ready) {
                 throw new Error("The PowerShell session did not start in time.");
@@ -298,7 +333,7 @@ export default function App() {
         } finally {
             setConnectBusy(false);
         }
-    }, [activeTerminal, addTerminal, waitForTerminal]);
+    }, [activeTerminal, addTerminal, status?.connectionName, terminals, waitForTerminal]);
 
     useEffect(() => {
         if (!connection || status?.tokenProvided || connection.name === "Smoke Environment" || connection.state === "connected" || connection.state === "connecting") {
@@ -321,16 +356,17 @@ export default function App() {
         }
         setNotice(null);
         try {
-            const id = activeTerminal ?? addTerminal();
+            // Each run gets a fresh console window, bound to the current connection.
+            const id = addTerminal();
             const ready = await waitForTerminal(id);
             if (!ready) {
                 throw new Error("The PowerShell session did not start in time.");
             }
-            await api.runScript(id, activeScriptTab.content);
+            await api.runScript(id, activeScriptTab.content, activeScriptTab.confirmPreference ?? "Medium");
         } catch (error) {
             setNotice(error instanceof Error ? error.message : String(error));
         }
-    }, [activeScriptTab, activeTerminal, addTerminal, waitForTerminal]);
+    }, [activeScriptTab, addTerminal, waitForTerminal]);
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
@@ -407,7 +443,7 @@ export default function App() {
 
     const connectionLabel = useMemo(() => {
         if (connection?.state === "connected") {
-            return connection.name || status?.connectionName || "Connected";
+            return status?.connectionName || connection.name || "Connected";
         }
         if (connection?.state === "connecting") {
             return "Connecting…";
@@ -419,9 +455,11 @@ export default function App() {
     }, [connection, status]);
 
     const connected = connection?.state === "connected";
+    const confirmValue = activeScriptTab?.confirmPreference ?? "Medium";
+    const confirmLabel = `Confirm: ${confirmValue}${confirmValue === "Medium" ? " (default)" : confirmValue === "High" ? " (PowerShell default)" : ""}`;
 
     const loadGalleryScript = (script: string, title: string) => {
-        const tab: ScriptTab = { id: newId(), title: title || "Gallery script", content: script };
+        const tab: ScriptTab = { id: newId(), title: title || "Gallery script", content: script, confirmPreference: "Medium" };
         setScripts((current) => [...current, tab]);
         setActiveScript(tab.id);
         setGalleryOpen(false);
@@ -535,6 +573,24 @@ export default function App() {
                                 <Button appearance="subtle" size="small" icon={<SaveRegular />} onClick={saveScript}>
                                     Save
                                 </Button>
+                                <Dropdown
+                                    size="small"
+                                    title="PowerShell ConfirmPreference used when this script runs"
+                                    aria-label="Confirmation level for script runs"
+                                    value={confirmLabel}
+                                    selectedOptions={[confirmValue]}
+                                    onOptionSelect={(_event: unknown, data: { optionValue?: string }) => {
+                                        if (data.optionValue) {
+                                            setConfirmPreference(data.optionValue as ConfirmPreference);
+                                        }
+                                    }}
+                                    style={{ minWidth: 210 }}
+                                >
+                                    <Option value="None">Confirm: None</Option>
+                                    <Option value="Low">Confirm: Low</Option>
+                                    <Option value="Medium">Confirm: Medium (default)</Option>
+                                    <Option value="High">Confirm: High (PowerShell default)</Option>
+                                </Dropdown>
                                 <Button appearance="primary" size="small" icon={<PlayRegular />} onClick={() => void runScript()}>
                                     Run
                                 </Button>
@@ -563,19 +619,27 @@ export default function App() {
                     <section className="console-pane" aria-label="PowerShell console">
                         <div className="pane-toolbar">
                             <div className="tab-strip">
-                                {terminals.map((terminal) => (
+                                {terminals.map((terminal) => {
+                                    const label =
+                                        terminal.connectionName &&
+                                        status?.connectionName &&
+                                        terminal.connectionName !== status.connectionName
+                                            ? `${terminal.title} (${terminal.connectionName})`
+                                            : terminal.title;
+                                    return (
                                     <button
                                         type="button"
                                         key={terminal.id}
                                         className={`tab ${activeTerminal === terminal.id ? "active" : ""}`}
                                         onClick={() => setActiveTerminal(terminal.id)}
+                                        title={terminal.connectionUrl ? `${label} — ${terminal.connectionUrl}` : label}
                                     >
-                                        <span>{terminal.title}</span>
+                                        <span>{label}</span>
                                         <span
                                             className="tab-close"
                                             role="button"
                                             tabIndex={0}
-                                            aria-label={`Close ${terminal.title}`}
+                                            aria-label={`Close ${label}`}
                                             onClick={(event) => {
                                                 event.stopPropagation();
                                                 closeTerminal(terminal.id);
@@ -590,7 +654,8 @@ export default function App() {
                                             ×
                                         </span>
                                     </button>
-                                ))}
+                                    );
+                                })}
                                 <button type="button" className="tab-add" onClick={addTerminal} aria-label="New console">
                                     +
                                 </button>

@@ -17,11 +17,12 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    private readonly string _connectionUrl;
-    private readonly string _connectionName;
-    private readonly string? _connectionId;
+    private readonly object _connectionLock = new();
+    private string _connectionUrl;
+    private string _connectionName;
+    private string? _connectionId;
     private readonly int _connectionSlot;
-    private readonly string? _accessToken;
+    private string? _accessToken;
     private readonly WorkspacePaths _paths = new();
     private readonly ConcurrentDictionary<string, PowerShellSession> _sessions = new();
     private readonly CompletionHost _completion = new();
@@ -62,6 +63,38 @@ internal sealed class WorkspaceHost : IAsyncDisposable
     public string? ModuleVersion => _completion.ModuleVersion;
     public int TerminalCount => _sessions.Count;
 
+    private (string Url, string Name, string? Token, string? Id) GetCurrentConnection()
+    {
+        lock (_connectionLock)
+        {
+            return (_connectionUrl, _connectionName, _accessToken, _connectionId);
+        }
+    }
+
+    public async Task SetConnectionAsync(string connectionUrl, string connectionName, string? connectionId, string? accessToken, CancellationToken cancellationToken)
+    {
+        var url = connectionUrl.TrimEnd('/');
+        lock (_connectionLock)
+        {
+            _connectionUrl = url;
+            _connectionName = connectionName;
+            _connectionId = connectionId;
+            _accessToken = accessToken;
+        }
+
+        if (_completion.State == "ready")
+        {
+            try
+            {
+                await _completion.SetConnectionAsync(url, accessToken, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"PowerShell completion host could not switch connection: {ex.Message}");
+            }
+        }
+    }
+
     public async Task StartAsync()
     {
         if (!Directory.Exists(_paths.ModuleDirectory))
@@ -71,11 +104,9 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         if (!Directory.Exists(_paths.WwwRoot) || !File.Exists(Path.Combine(_paths.WwwRoot, "index.html")))
             throw new DirectoryNotFoundException($"The workspace web assets were not found at '{_paths.WwwRoot}'.");
 
-        if (!String.IsNullOrWhiteSpace(_accessToken))
-        {
-            _paths.WriteUserOnlyFile(_paths.AccessTokenPath, _accessToken);
-        }
-        else if (File.Exists(_paths.AccessTokenPath))
+        // Tokens are passed to each console through its environment. Remove any
+        // token file left by an older worker so it cannot be consumed by mistake.
+        if (File.Exists(_paths.AccessTokenPath))
         {
             File.Delete(_paths.AccessTokenPath);
         }
@@ -118,7 +149,17 @@ internal sealed class WorkspaceHost : IAsyncDisposable
     {
         try
         {
-            await _completion.StartAsync(pwsh, completionScript, _paths.ModuleManifest, _connectionUrl, _accessToken, cancellationToken).ConfigureAwait(false);
+            var snapshot = GetCurrentConnection();
+            await _completion.StartAsync(pwsh, completionScript, _paths.ModuleManifest, snapshot.Url, snapshot.Token, cancellationToken).ConfigureAwait(false);
+
+            // A connection switch may have arrived while the helper was starting.
+            var latest = GetCurrentConnection();
+            if (!String.Equals(latest.Url, snapshot.Url, StringComparison.OrdinalIgnoreCase) ||
+                !String.Equals(latest.Token, snapshot.Token, StringComparison.Ordinal))
+            {
+                await _completion.SetConnectionAsync(latest.Url, latest.Token, cancellationToken).ConfigureAwait(false);
+            }
+
             Console.Error.WriteLine($"PowerShell completion host ready (module {_completion.ModuleVersion}).");
         }
         catch (OperationCanceledException)
@@ -284,6 +325,8 @@ internal sealed class WorkspaceHost : IAsyncDisposable
                     id = session.Id,
                     title = session.Title,
                     pid = session.Pid,
+                    connectionUrl = session.ConnectionUrl,
+                    connectionName = session.ConnectionName,
                     startedAt = session.StartedAt.ToString("o")
                 }).ToArray(),
                 startedAt = StartedAt
@@ -415,7 +458,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
                     return;
                 }
 
-                var runPath = WriteRunScript(body.Script);
+                var runPath = WriteRunScript(body.Script, body.ConfirmPreference);
                 var command = body.SendBlock
                     ? $"& '{runPath.Replace("'", "''")}'\r"
                     : $". '{runPath.Replace("'", "''")}'\r";
@@ -462,6 +505,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         var socket = webSocket.WebSocket;
 
         var pwsh = PowerShellLocator.Locate();
+        var current = GetCurrentConnection();
         var session = await PowerShellSession.StartAsync(
             id,
             title,
@@ -469,8 +513,9 @@ internal sealed class WorkspaceHost : IAsyncDisposable
             _paths.BootstrapPath,
             _paths.WorkspaceDirectory,
             _paths.ModuleManifest,
-            _connectionUrl,
-            _connectionName,
+            current.Url,
+            current.Name,
+            current.Token,
             columns,
             rows,
             cancellationToken).ConfigureAwait(false);
@@ -792,11 +837,14 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         };
     }
 
-    private string WriteRunScript(string script)
+    private string WriteRunScript(string script, string? confirmPreference)
     {
         var name = $"run-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmssfff}-{Guid.NewGuid():N}.ps1";
         var path = Path.Combine(_paths.RunsDirectory, name);
-        File.WriteAllText(path, script, new UTF8Encoding(false));
+        var level = new[] { "None", "Low", "Medium", "High" }
+            .FirstOrDefault(candidate => String.Equals(candidate, confirmPreference, StringComparison.OrdinalIgnoreCase));
+        var content = level == null ? script : $"$ConfirmPreference = '{level}'\r\n{script}";
+        File.WriteAllText(path, content, new UTF8Encoding(false));
         return path;
     }
 
@@ -1000,6 +1048,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
     {
         public string? Script { get; set; }
         public string? Command { get; set; }
+        public string? ConfirmPreference { get; set; }
         public bool SendBlock { get; set; }
     }
 

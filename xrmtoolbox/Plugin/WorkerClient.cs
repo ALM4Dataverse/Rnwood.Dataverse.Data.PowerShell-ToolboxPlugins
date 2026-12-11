@@ -50,8 +50,7 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
         }
 
         public async Task<string> StartAsync(string connectionUrl, string connectionName, string accessToken)
-        {
-            await SendAsync("platform/initialize", new { protocol = "jsonrpc-stdio-v1", protocolVersion = 1 }).ConfigureAwait(false);
+        {            await SendAsync("platform/initialize", new { protocol = "jsonrpc-stdio-v1", protocolVersion = 1 }).ConfigureAwait(false);
             var result = await SendAsync("workspace/start", new
             {
                 connectionUrl,
@@ -68,6 +67,17 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
             }
 
             return urlElement.GetString() ?? throw new InvalidOperationException("The workspace worker returned an empty URL.");
+        }
+
+        public async Task SetConnectionAsync(string connectionUrl, string connectionName, string accessToken)
+        {
+            await SendAsync("workspace/setConnection", new
+            {
+                connectionUrl,
+                connectionName,
+                connectionId = "xrmtoolbox",
+                accessToken
+            }).ConfigureAwait(false);
         }
 
         private async Task<JsonElement> SendAsync(string method, object parameters)

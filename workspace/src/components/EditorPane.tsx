@@ -151,12 +151,18 @@ export function EditorPane({ tabs, activeId, theme, onChange, onCompletionStatus
         }
 
         const models = modelsRef.current;
+        // While the user is typing into the active model, React state can lag by a
+        // keystroke. Writing that stale value back would drop or reorder characters.
+        const typingInEditor = editor.hasTextFocus();
         for (const tab of tabs) {
             let model = models.get(tab.id);
             if (!model) {
                 model = monaco.editor.createModel(tab.content, "powershell");
                 models.set(tab.id, model);
             } else if (model.getValue() !== tab.content) {
+                if (tab.id === activeId && typingInEditor) {
+                    continue;
+                }
                 model.setValue(tab.content);
             }
         }

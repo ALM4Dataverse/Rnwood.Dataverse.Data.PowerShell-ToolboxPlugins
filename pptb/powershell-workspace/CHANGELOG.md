@@ -9,5 +9,7 @@
 - Uses the Dataverse connection selected in ToolBox with explicit WAM or interactive sign-in.
 - Bundles the released Rnwood.Dataverse.Data.PowerShell module for PowerShell 7 on .NET 8 and .NET 10.
 - Packs the module and workspace UI once, keeping the worker NuGet package near 53 MB.
-- Sets `$ConfirmPreference = 'Medium'` by default so destructive module commands prompt, with
-  `Set-RnwoodWorkspaceConfirmation` and `Reset-RnwoodWorkspaceConfirmation` to change the level.
+- Sets `$ConfirmPreference = 'Medium'` by default so destructive module commands prompt. Each script tab
+  has a Confirm list to choose None, Low, Medium or High (PowerShell default) for its run.
+- Existing console tabs keep their original connection after a host connection switch; new tabs, the
+  editor, completion and Run use the newly selected connection. Run always opens a new console tab.

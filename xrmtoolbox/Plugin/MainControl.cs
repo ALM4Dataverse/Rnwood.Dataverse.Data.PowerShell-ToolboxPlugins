@@ -101,8 +101,9 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
             BeginInvoke(new Action(async () => await TryStartWorkspaceAsync()));
         }
 
-        private void OnConnectionUpdated(ConnectionUpdatedEventArgs e)
+        protected override void OnConnectionUpdated(ConnectionUpdatedEventArgs e)
         {
+            base.OnConnectionUpdated(e);
             latestService = e.Service;
             latestDetail = e.ConnectionDetail;
             _ = TryStartWorkspaceAsync();
@@ -139,6 +140,41 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
                 string.Equals(token, startedToken, StringComparison.Ordinal))
             {
                 ShowWorkspace();
+                return;
+            }
+
+            if (worker != null)
+            {
+                starting = true;
+                try
+                {
+                    // Keep the existing consoles. The worker records the connection on
+                    // each console when it opens, so only new tabs move to the new
+                    // environment.
+                    await worker.SetConnectionAsync(url, detail?.ConnectionName ?? "XrmToolBox", token);
+                    startedUrl = url;
+                    startedToken = token;
+                    ShowWorkspace();
+                }
+                catch (Exception ex)
+                {
+                    waitingLabel.Text = $"Failed to switch the PowerShell workspace connection.\r\n\r\n{ex.Message}\r\n\r\nSelect the environment again to retry.";
+                    MessageBox.Show(
+                        this,
+                        $"Failed to switch the PowerShell workspace connection.\r\n\r\n{ex.Message}",
+                        "PowerShell Scripting Workspace",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                }
+                finally
+                {
+                    starting = false;
+                    if (restartPending)
+                    {
+                        restartPending = false;
+                        BeginInvoke(new Action(async () => await TryStartWorkspaceAsync()));
+                    }
+                }
                 return;
             }
 

@@ -10,10 +10,12 @@ internal sealed class PowerShellSession : IAsyncDisposable
     private readonly CancellationTokenSource _cancellation = new();
     private readonly Task _readTask;
 
-    private PowerShellSession(string id, string title, IPtyConnection pty)
+    private PowerShellSession(string id, string title, string connectionUrl, string connectionName, IPtyConnection pty)
     {
         Id = id;
         Title = title;
+        ConnectionUrl = connectionUrl;
+        ConnectionName = connectionName;
         _pty = pty;
         Pid = pty.Pid;
         StartedAt = DateTimeOffset.UtcNow;
@@ -32,6 +34,8 @@ internal sealed class PowerShellSession : IAsyncDisposable
 
     public string Id { get; }
     public string Title { get; }
+    public string ConnectionUrl { get; }
+    public string ConnectionName { get; }
     public int Pid { get; }
     public DateTimeOffset StartedAt { get; }
 
@@ -47,6 +51,7 @@ internal sealed class PowerShellSession : IAsyncDisposable
         string modulePath,
         string connectionUrl,
         string connectionName,
+        string? accessToken,
         int columns,
         int rows,
         CancellationToken cancellationToken)
@@ -66,6 +71,13 @@ internal sealed class PowerShellSession : IAsyncDisposable
         environment["RNWOOD_CONNECTION_URL"] = connectionUrl;
         environment["RNWOOD_CONNECTION_NAME"] = connectionName;
         environment["RNWOOD_WORKSPACE_DIR"] = workspaceDirectory;
+        if (!String.IsNullOrEmpty(accessToken))
+        {
+            // Each console is created against the connection that is current at the
+            // time it opens. Passing the token per session means a later connection
+            // switch only affects new consoles, not the existing ones.
+            environment["RNWOOD_CONNECTION_TOKEN"] = accessToken;
+        }
 
         var options = new PtyOptions
         {
@@ -88,7 +100,7 @@ internal sealed class PowerShellSession : IAsyncDisposable
         };
 
         var pty = await PtyProvider.SpawnAsync(options, cancellationToken).ConfigureAwait(false);
-        return new PowerShellSession(id, title, pty);
+        return new PowerShellSession(id, title, connectionUrl, connectionName, pty);
     }
 
     private async Task ReadLoopAsync(CancellationToken cancellationToken)

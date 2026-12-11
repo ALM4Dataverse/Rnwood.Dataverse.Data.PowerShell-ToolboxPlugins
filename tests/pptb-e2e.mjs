@@ -208,6 +208,13 @@ const clickButton = async (text) =>
     })()`);
 console.log("tool body:", (await readBody()).slice(0, 4000));
 
+if (process.env.PPTB_E2E_STOP_AT_PREPARE) {
+    const holdMs = Number(process.env.PPTB_E2E_HOLD_MS ?? 0);
+    console.log(`holding the prepare page open for ${holdMs} ms`);
+    await page.waitForTimeout(holdMs);
+    process.exit(0);
+}
+
 console.log("click start:", await clickButton("Start workspace"));
 
 async function findWindowByTitle(title, timeoutMs = 30000) {

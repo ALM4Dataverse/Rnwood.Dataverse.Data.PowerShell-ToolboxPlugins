@@ -22,6 +22,12 @@ internal sealed class WorkspaceStartResult
     public int Port { get; set; }
 }
 
+internal sealed class WorkspaceConnectionResult
+{
+    public string ConnectionUrl { get; set; } = "";
+    public string ConnectionName { get; set; } = "";
+}
+
 internal sealed class WorkspaceStatus
 {
     public string State { get; set; } = "stopped";
@@ -108,6 +114,36 @@ internal sealed class WorkerMethods : IDisposable
                 _host = null;
             }
             throw;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    [JsonRpcMethod("workspace/setConnection")]
+    public async Task<WorkspaceConnectionResult> SetConnectionAsync(string connectionUrl, string? connectionName, string? connectionId, string? accessToken = null, CancellationToken cancellationToken = default)
+    {
+        if (!Uri.TryCreate(connectionUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            throw new ArgumentException("The Dataverse connection URL must be an absolute HTTP or HTTPS URL.", nameof(connectionUrl));
+
+        var trimmedUrl = connectionUrl.TrimEnd('/');
+        var resolvedName = String.IsNullOrWhiteSpace(connectionName) ? uri.Host : connectionName;
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_host == null)
+                throw new InvalidOperationException("The workspace is not running.");
+
+            await _host.SetConnectionAsync(trimmedUrl, resolvedName, connectionId, accessToken, cancellationToken).ConfigureAwait(false);
+
+            return new WorkspaceConnectionResult
+            {
+                ConnectionUrl = trimmedUrl,
+                ConnectionName = resolvedName
+            };
         }
         finally
         {

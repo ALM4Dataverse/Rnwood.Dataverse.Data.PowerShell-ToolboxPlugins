@@ -105,6 +105,24 @@ internal sealed class CompletionHost : IAsyncDisposable
     public Task<JObject> CompleteAsync(string script, int cursor, CancellationToken cancellationToken)
         => RequestAsync("complete", new Dictionary<string, object?> { ["script"] = script, ["cursor"] = cursor }, TimeSpan.FromSeconds(30), cancellationToken);
 
+    public async Task SetConnectionAsync(string connectionUrl, string? accessToken, CancellationToken cancellationToken)
+    {
+        if (State != "ready")
+            return;
+
+        var response = await RequestAsync(
+            "connect",
+            new Dictionary<string, object?>
+            {
+                ["url"] = connectionUrl,
+                ["accessToken"] = accessToken
+            },
+            TimeSpan.FromSeconds(60),
+            cancellationToken).ConfigureAwait(false);
+
+        Connected = response.Value<bool?>("connected") == true;
+    }
+
     public Task<JObject> GetCommandsAsync(CancellationToken cancellationToken)
         => RequestAsync("commands", null, TimeSpan.FromSeconds(30), cancellationToken);
 

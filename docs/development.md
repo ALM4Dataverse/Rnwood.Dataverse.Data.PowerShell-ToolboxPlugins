@@ -112,8 +112,9 @@ for a normal marketplace installation.
 - The module payload includes the `net8.0` cmdlets so the workspace works with
   PowerShell 7.4, 7.5, 7.6 and 7.7. The manifest always loads the `net8.0` cmdlets assembly; the
   module loader selects the runtime-specific dependency folder.
-- Confirmation uses PowerShell's `$ConfirmPreference`. Do not add a custom confirmation mode; use
-  the supported `Set-RnwoodWorkspaceConfirmation` helper and reset alias.
+- Confirmation uses PowerShell's `$ConfirmPreference` directly. Do not add custom confirmation
+  commands. The editor's Confirm list sets the value for each script run; new script tabs default to
+  `Medium`.
 - The workspace loopback server binds to `127.0.0.1`, falling back to `localhost` if the HTTP
   listener prefix is unavailable. The start-result validation only accepts those hosts.
 

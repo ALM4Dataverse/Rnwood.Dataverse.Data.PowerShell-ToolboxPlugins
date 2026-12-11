@@ -52,21 +52,15 @@ $ConfirmPreference = 'Medium'
 
 The module's mutation commands (`Set-DataverseRecord`, `Remove-DataverseRecord`,
 `Invoke-DataverseSql`, metadata and solution changes) declare `ConfirmImpact.Medium`, so they ask
-before they make changes. This is the **Standard** level and the default.
+before they make changes. This is the **Medium** level and the default for new script tabs.
 
-Change it from the console at any time:
+Each script tab has a **Confirm** list in the editor toolbar: `None`, `Low`, `Medium` (default) or
+`High` (normal PowerShell behaviour). The selected level is applied when the script runs in its new
+console. Inside a console you can also set `$ConfirmPreference` directly.
 
-```powershell
-Set-RnwoodWorkspaceConfirmation -Level Standard           # Medium, the default
-Set-RnwoodWorkspaceConfirmation -Level PowerShellDefault  # High, normal PowerShell behaviour
-Set-RnwoodWorkspaceConfirmation -Level None               # no prompts
-Reset-RnwoodWorkspaceConfirmation                         # back to Standard
-Get-RnwoodWorkspaceConfirmation                           # current level
-```
-
-Use `-Confirm:$false` on an individual command when you intentionally want to skip its prompt, or
-set `PowerShellDefault`/`None` for the session. Typed console input runs immediately apart from these
-PowerShell prompts. Use the editor when you want a reviewed script.
+Use `-Confirm:$false` on an individual command when you intentionally want to skip its prompt. Typed
+console input runs immediately apart from these PowerShell prompts. Use the editor when you want a
+reviewed script.
 
 ## Requirements
 

@@ -124,6 +124,19 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
                 }
             }
 
+            'connect' {
+                $url = [string]$request.url
+                $token = [string]$request.accessToken
+                if ([string]::IsNullOrWhiteSpace($url) -or [string]::IsNullOrWhiteSpace($token)) {
+                    Send-Response @{ id = $request.id; ok = $true; connected = $false }
+                }
+                else {
+                    $script:WorkspaceAccessToken = $token
+                    $null = Get-DataverseConnection -Url $url -AccessToken { $script:WorkspaceAccessToken } -SetAsDefault -ErrorAction Stop
+                    Send-Response @{ id = $request.id; ok = $true; connected = $true }
+                }
+            }
+
             'commands' {
                 $items = @(Get-Command -Module 'Rnwood.Dataverse.Data.PowerShell' -CommandType Cmdlet, Function -ErrorAction SilentlyContinue |
                     Sort-Object Name |

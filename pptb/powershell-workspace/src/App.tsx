@@ -120,6 +120,81 @@ export default function App() {
         }
     }, [host]);
 
+    const connectionRef = useRef<HostConnection | null>(null);
+    connectionRef.current = connection;
+    const phaseRef = useRef<Phase>("prepare");
+    phaseRef.current = phase;
+    const switchingRef = useRef(false);
+
+    const switchConnection = useCallback(async () => {
+        if (!host.isAvailable) {
+            return;
+        }
+        const active = await host.getActiveConnection().catch(() => null);
+        if (!active) {
+            return;
+        }
+        const current = connectionRef.current;
+        if (current?.id === active.id) {
+            return;
+        }
+
+        if (phaseRef.current === "starting") {
+            // The worker is starting with the connection that was selected at that moment;
+            // pick up any change after it reaches the workspace phase.
+            return;
+        }
+
+        if (phaseRef.current !== "workspace" || !sessionRef.current) {
+            setConnection(active);
+            return;
+        }
+
+        if (switchingRef.current) {
+            return;
+        }
+        switchingRef.current = true;
+        try {
+            const accessToken = await host.getAccessToken(active.id).catch(() => null);
+            if (host.supportsAccessToken() && !accessToken) {
+                await host.notify({
+                    title: "Connection not switched",
+                    body: `Sign in to ${active.name} in Power Platform ToolBox, then select it again.`,
+                    type: "warning",
+                });
+                return;
+            }
+
+            await sessionRef.current.request("workspace/setConnection", {
+                connectionUrl: active.url,
+                connectionName: active.name,
+                connectionId: active.id,
+                accessToken,
+            });
+            setConnection(active);
+        } catch (switchError) {
+            setError(describeWorkerError(switchError));
+        } finally {
+            switchingRef.current = false;
+        }
+    }, [host]);
+
+    useEffect(() => {
+        if (!host.isAvailable) {
+            return;
+        }
+        const unsubscribe = host.onConnectionsChanged(() => {
+            void switchConnection();
+        });
+        const timer = window.setInterval(() => {
+            void switchConnection();
+        }, 3000);
+        return () => {
+            unsubscribe();
+            window.clearInterval(timer);
+        };
+    }, [host, switchConnection]);
+
     useEffect(() => {
         if (host.isAvailable) {
             void refreshConnections();
@@ -367,8 +442,9 @@ export default function App() {
                                     </div>
                                     <div className="notice warning">
                                         <p>
-                                            <code>$ConfirmPreference</code> is <code>Medium</code>; use{" "}
-                                            <code>Reset-RnwoodWorkspaceConfirmation</code> to restore it.
+                                            <code>$ConfirmPreference</code> is <code>Medium</code> when the workspace
+                                            starts. Each script tab has a Confirm list to choose None, Low, Medium or the
+                                            normal PowerShell default (High).
                                         </p>
                                     </div>
                                 </div>

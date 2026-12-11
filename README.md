@@ -34,9 +34,16 @@ Power Platform ToolBox Desktop
 
 The worker chooses a free loopback port and serves the workspace behind a short-lived bearer token.
 The ToolBox tool checks that the returned URL is on the loopback interface and then embeds the
-workspace in an iframe. The workspace uses the connection URL selected in ToolBox and signs in explicitly with
-Windows Account Manager on Windows, falling back to interactive browser sign-in. On macOS and Linux
-it uses interactive browser sign-in. ToolBox access tokens are never exposed to the worker.
+workspace in an iframe. The workspace reuses the connection selected in ToolBox; its access token is
+handed only to the local worker process and is never written to workspace files. On macOS and Linux
+it uses interactive browser sign-in when no host token is available.
+
+## Changing connections
+
+When you select a different environment in the host, existing console tabs keep the connection they
+were created with and show its name in brackets, for example `PowerShell 1 (ALM4D-DEV)`. New console
+tabs, the script editor, completion and Run use the newly selected environment. Run always opens a
+fresh console tab for the selected script.
 
 ## Safety
 
@@ -50,19 +57,10 @@ Are you sure you want to perform this action?
 [Y] Yes  [A] Yes to All  [N] No  [L] No to All  [S] Suspend  [?] Help
 ```
 
-To change the level:
-
-```powershell
-Set-RnwoodWorkspaceConfirmation -Level Standard          # ConfirmPreference = Medium (default)
-Set-RnwoodWorkspaceConfirmation -Level PowerShellDefault # ConfirmPreference = High
-Set-RnwoodWorkspaceConfirmation -Level None              # no prompts
-Reset-RnwoodWorkspaceConfirmation                        # back to Standard
-Get-RnwoodWorkspaceConfirmation                          # show the current level
-```
-
-`Standard` is the workspace default and is always easy to restore with
-`Reset-RnwoodWorkspaceConfirmation`. Typed console commands run immediately apart from these
-PowerShell prompts; use the editor when you want a reviewed script.
+Each script tab has a **Confirm** list in the editor toolbar. New tabs start at `Medium`; choose
+`None`, `Low`, `Medium` or `High` (`High` is PowerShell's normal default). The selected level is
+applied when the script runs in its new console. Inside a console you can still set
+`$ConfirmPreference` directly.
 
 ## Requirements
 

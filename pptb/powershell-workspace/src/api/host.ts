@@ -29,6 +29,7 @@ export interface Host {
     getActiveConnection(): Promise<HostConnection | null>;
     getAccessToken(connectionId: string): Promise<string | null>;
     supportsAccessToken(): boolean;
+    onConnectionsChanged(handler: () => void): () => void;
     connectWorker(): Promise<HostWorkerSession>;
     openExternal(url: string): Promise<void>;
     copyText(text: string): Promise<void>;
@@ -135,6 +136,23 @@ export function createHost(): Host {
                 getAccessToken?: (target?: "primary" | "secondary" | number) => Promise<string | null>;
             };
             return typeof connections.getAccessToken === "function";
+        },
+        onConnectionsChanged(handler) {
+            if (!isAvailable) {
+                return () => undefined;
+            }
+            const api = requireApi();
+            const listener = (_event: unknown, payload: ToolBoxAPI.ToolBoxEventPayload) => {
+                if (
+                    payload?.event === "connection:updated" ||
+                    payload?.event === "connection:created" ||
+                    payload?.event === "connection:deleted"
+                ) {
+                    handler();
+                }
+            };
+            api.events.on(listener);
+            return () => api.events.off(listener);
         },
         async connectWorker() {
             const session = await requireApi().workers.connect("workspace", {});

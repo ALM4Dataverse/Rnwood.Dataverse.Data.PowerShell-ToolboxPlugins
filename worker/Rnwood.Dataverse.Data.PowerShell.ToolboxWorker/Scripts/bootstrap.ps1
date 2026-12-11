@@ -139,67 +139,6 @@ function Connect-DataverseWorkspace {
     }
 }
 
-function global:Set-RnwoodWorkspaceConfirmation {
-    <#
-    .SYNOPSIS
-        Controls PowerShell confirmation prompts in this workspace.
-    .DESCRIPTION
-        The workspace uses PowerShell's built-in $ConfirmPreference / ConfirmImpact support.
-        Standard (the default) sets $ConfirmPreference to Medium, so module commands that declare
-        ConfirmImpact.Medium (Set-/Remove-DataverseRecord, Invoke-DataverseSql, metadata and
-        solution mutations) ask before they make changes.
-        PowerShellDefault restores the normal PowerShell value (High). None disables prompts.
-    #>
-    [CmdletBinding()]
-    param(
-        [ValidateSet('Standard', 'PowerShellDefault', 'None')]
-        [string]$Level = 'Standard'
-    )
-
-    switch ($Level) {
-        'Standard' {
-            $global:ConfirmPreference = 'Medium'
-            Write-Host 'Confirmation level: Standard (ConfirmPreference = Medium). Destructive commands will prompt.' -ForegroundColor Green
-        }
-        'PowerShellDefault' {
-            $global:ConfirmPreference = 'High'
-            Write-Host 'Confirmation level: PowerShell default (ConfirmPreference = High).' -ForegroundColor Yellow
-        }
-        'None' {
-            $global:ConfirmPreference = 'None'
-            Write-Warning 'Confirmation prompts are disabled. Destructive commands will run immediately.'
-        }
-    }
-}
-
-function global:Reset-RnwoodWorkspaceConfirmation {
-    <#
-    .SYNOPSIS
-        Restores the workspace's standard confirmation level (ConfirmPreference = Medium).
-    #>
-    [CmdletBinding()]
-    param()
-    Set-RnwoodWorkspaceConfirmation -Level Standard
-}
-
-function global:Get-RnwoodWorkspaceConfirmation {
-    <#
-    .SYNOPSIS
-        Shows the current PowerShell confirmation preference for this workspace.
-    #>
-    [CmdletBinding()]
-    param()
-    [pscustomobject]@{
-        ConfirmPreference = $global:ConfirmPreference
-        Level = switch ($global:ConfirmPreference) {
-            'Medium' { 'Standard' }
-            'High' { 'PowerShellDefault' }
-            'None' { 'None' }
-            default { [string]$global:ConfirmPreference }
-        }
-    }
-}
-
 Set-Alias -Name Connect-Workspace -Value Connect-DataverseWorkspace -Scope Global
 
 Write-Host ''
@@ -227,13 +166,21 @@ try {
     $global:ConfirmPreference = 'Medium'
 
     $accessTokenPath = Join-Path $WorkspaceDirectory 'access-token.txt'
+    # The worker passes each console its own token through the environment so a
+    # connection switch only affects consoles created after the switch. The file
+    # fallback remains for older workers.
+    $accessToken = [string]$env:RNWOOD_CONNECTION_TOKEN
+    Remove-Item Env:\RNWOOD_CONNECTION_TOKEN -Force -Confirm:$false -ErrorAction SilentlyContinue
+    if ([string]::IsNullOrWhiteSpace($accessToken) -and (Test-Path $accessTokenPath)) {
+        $accessToken = (Get-Content -LiteralPath $accessTokenPath -Raw).Trim()
+        Remove-Item -LiteralPath $accessTokenPath -Force -Confirm:$false -ErrorAction SilentlyContinue
+    }
+
     $tokenAttempted = $false
-    if ((Test-Path $accessTokenPath) -and -not [string]::IsNullOrWhiteSpace($ConnectionUrl)) {
+    if ((-not [string]::IsNullOrWhiteSpace($accessToken)) -and -not [string]::IsNullOrWhiteSpace($ConnectionUrl)) {
         $tokenAttempted = $true
         Write-RnwoodWorkspaceStatus -State 'connecting'
         try {
-            $accessToken = (Get-Content -LiteralPath $accessTokenPath -Raw).Trim()
-            Remove-Item -LiteralPath $accessTokenPath -Force -Confirm:$false -ErrorAction SilentlyContinue
             if (-not [string]::IsNullOrWhiteSpace($accessToken)) {
                 Write-Host 'Connecting with the host connection token...' -ForegroundColor Gray
                 # Get-DataverseConnection expects a script block that returns the token.
@@ -253,8 +200,8 @@ try {
         Write-RnwoodWorkspaceStatus -State 'ready'
     }
     Write-Host 'Module ready. Ctrl+Space completes commands; use the editor for multi-line scripts.' -ForegroundColor DarkGray
-    Write-Host 'Confirmation: Standard (ConfirmPreference = Medium). Destructive commands will prompt.' -ForegroundColor Green
-    Write-Host 'Use Set-RnwoodWorkspaceConfirmation -Level PowerShellDefault (or None) to change it; Reset-RnwoodWorkspaceConfirmation restores Standard.' -ForegroundColor DarkGray
+    Write-Host "Confirmation: $($global:ConfirmPreference) (ConfirmPreference). Script runs use the level selected in the editor." -ForegroundColor Green
+    Write-Host "Type `$ConfirmPreference = 'High' in this console to change it here." -ForegroundColor DarkGray
     Write-Host ''
 }
 catch {

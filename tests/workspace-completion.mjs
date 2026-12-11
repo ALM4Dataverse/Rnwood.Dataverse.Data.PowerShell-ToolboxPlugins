@@ -24,6 +24,7 @@ const { chromium } = requireFromApp("playwright");
 // A stale status file from an earlier run can make the UI start an interactive sign-in
 // before this worker publishes its own status.
 fs.rmSync(path.join(process.env.LOCALAPPDATA, "Rnwood.Dataverse.Data.PowerShell.Toolbox", "workspace", "connection-status.json"), { force: true });
+fs.rmSync(path.join(process.env.LOCALAPPDATA, "Rnwood.Dataverse.Data.PowerShell.Toolbox", "workspace", "scripts.json"), { force: true });
 
 const child = spawn("dotnet", [dll], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
 let buffer = Buffer.alloc(0);
@@ -169,10 +170,22 @@ try {
     }
     await page.keyboard.press("Escape");
 
+    const focusEditor = async () => {
+        await page.keyboard.press("Escape");
+        await delay(300);
+        const box = await page.locator(".monaco-editor .view-lines").boundingBox();
+        if (!box) throw new Error("The script editor is not visible.");
+        await page.mouse.click(box.x + 200, box.y + 60);
+        await delay(300);
+        const inMonaco = await page.evaluate(() => Boolean(document.activeElement?.closest(".monaco-editor")));
+        if (!inMonaco) throw new Error("Could not focus the script editor.");
+    };
+
     // The script editor has the same replacement-span logic through Monaco.
-    await page.locator(".monaco-editor .view-lines").click();
+    await focusEditor();
     await page.keyboard.press("Control+a");
     await page.keyboard.type("Get-DataverseConnection -U", { delay: 20 });
+    await delay(300);
     await page.keyboard.press("Control+Space");
     await page.waitForSelector(".suggest-widget.visible", { timeout: 15000 });
     await delay(800);
@@ -185,6 +198,86 @@ try {
     console.log("editor line:", editorText.replace(/\s+/g, " ").slice(0, 120));
     if (editorText.includes("--Url")) throw new Error("Editor parameter completion produced a double dash.");
     if (!editorText.includes("-Url")) throw new Error("Editor parameter completion did not apply -Url.");
+
+    // Changing the host connection must leave existing consoles on the old
+    // environment and bind new consoles and script runs to the new one.
+    await send("workspace/setConnection", {
+        connectionUrl: "https://beta.example.crm.dynamics.com",
+        connectionName: "Beta Environment",
+        connectionId: "beta",
+        accessToken: null,
+    });
+    await delay(3000);
+
+    const consoleLabels = () =>
+        page.locator(".console-pane .tab > span:first-child").allInnerTexts();
+    const afterSwitch = await consoleLabels();
+    console.log("console tabs after switch:", JSON.stringify(afterSwitch));
+    if (!afterSwitch[0].includes("(Smoke Environment)")) {
+        throw new Error("The existing console did not keep its old connection name.");
+    }
+
+    const tabsBeforeNewConsole = await page.locator(".console-pane .tab").count();
+    await page.locator(".console-pane .tab-add").click();
+    await delay(1000);
+    const afterNewConsole = await consoleLabels();
+    console.log("console tabs after new tab:", JSON.stringify(afterNewConsole));
+    if ((await page.locator(".console-pane .tab").count()) !== tabsBeforeNewConsole + 1) {
+        throw new Error("The new console tab did not open.");
+    }
+    if (afterNewConsole[afterNewConsole.length - 1].includes("(Smoke Environment)")) {
+        throw new Error("The new console was bound to the old connection.");
+    }
+
+    // Script runs always open another console and carry the selected
+    // ConfirmPreference into the run script.
+    await focusEditor();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Write-Output 'connections-test'", { delay: 20 });
+    await delay(300);
+    const confirmBefore = await page.getByRole("combobox", { name: "Confirmation level for script runs" }).innerText();
+    console.log("confirm default:", confirmBefore);
+    if (!confirmBefore.includes("Medium")) {
+        throw new Error("New script tabs did not default to the workspace Medium confirmation level.");
+    }
+    await page.getByRole("combobox", { name: "Confirmation level for script runs" }).click();
+    await page.getByRole("option", { name: "Confirm: High (PowerShell default)" }).click();
+    await delay(400);
+    const tabsBeforeRun = await page.locator(".console-pane .tab").count();
+    const runsDirectory = path.join(process.env.LOCALAPPDATA, "Rnwood.Dataverse.Data.PowerShell.Toolbox", "workspace", "runs");
+    const runsBefore = new Set(fs.readdirSync(runsDirectory).filter((name) => name.endsWith(".ps1")));
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.waitForFunction(
+        (count) => document.querySelectorAll(".console-pane .tab").length > count,
+        tabsBeforeRun,
+        { timeout: 30000 },
+    );
+    await delay(1500);
+    const afterRun = await consoleLabels();
+    console.log("console tabs after run:", JSON.stringify(afterRun));
+    if (afterRun[afterRun.length - 1].includes("(Smoke Environment)")) {
+        throw new Error("The run console was bound to the old connection.");
+    }
+
+    const created = fs.readdirSync(runsDirectory).filter((name) => name.endsWith(".ps1") && !runsBefore.has(name));
+    if (created.length === 0) {
+        throw new Error("Run did not create a script file.");
+    }
+    const runScript = fs.readFileSync(path.join(runsDirectory, created[0]), "utf8");
+    console.log("run script prefix:", JSON.stringify(runScript.split(/\r?\n/).slice(0, 3)));
+    if (!runScript.startsWith("$ConfirmPreference = 'High'")) {
+        throw new Error("Run did not apply the selected ConfirmPreference.");
+    }
+    if (!runScript.includes("Write-Output 'connections-test'")) {
+        throw new Error("Run did not execute the script from the active editor tab.");
+    }
+
+    const connectionsScreenshot = process.env.PPTB_CONNECTIONS_SCREENSHOT;
+    if (connectionsScreenshot) {
+        await delay(2000);
+        await page.screenshot({ path: connectionsScreenshot });
+        console.log("connections screenshot:", connectionsScreenshot);
+    }
 } catch (error) {
     console.error(error);
     process.exitCode = 1;
