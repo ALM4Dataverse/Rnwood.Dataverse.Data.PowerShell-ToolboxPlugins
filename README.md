@@ -12,6 +12,8 @@ The tool is **Dataverse PowerShell Scripting Workspace**. It gives you:
 - automatic use of the Dataverse environment selected in ToolBox;
 - the released Rnwood module bundled in a .NET 10 worker, so there is no separate module install.
 
+Loaded in a ToolBox developer build with a local test connection:
+
 ![Dataverse PowerShell Scripting Workspace loaded in Power Platform ToolBox](docs/images/pptb-workspace.png)
 
 ## How it works
