@@ -449,6 +449,32 @@ const submitted = fs.readFileSync(runFile, "utf8");
 console.log("editor run script includes module check:", submitted.includes("Get-Module -Name Rnwood.Dataverse.Data.PowerShell"));
 }
 
+if (process.env.PPTB_E2E_TERMINAL_COMMAND) {
+    const command = process.env.PPTB_E2E_TERMINAL_COMMAND;
+    const terminalText = await app.evaluate(async ({ webContents }, { id, url, command }) => {
+        const view = webContents.fromId(id);
+        const frames = view.mainFrame.framesInSubtree ?? view.mainFrame.frames ?? [];
+        const frame = frames.find((candidate) => candidate.url === url);
+        if (!frame) return "no-frame";
+        return await frame.executeJavaScript(`(async () => {
+            for (let attempt = 0; attempt < 120; attempt++) {
+                if (document.querySelector(".xterm-helper-textarea")) break;
+                await new Promise((resolve) => setTimeout(resolve, 250));
+            }
+            const textarea = document.querySelector(".xterm-helper-textarea");
+            if (!textarea) return "no-textarea";
+            textarea.focus();
+            textarea.value = ${JSON.stringify("COMMAND")}.replace("COMMAND", ${JSON.stringify(command)}) + "\\r";
+            textarea.dispatchEvent(new InputEvent("input", { bubbles: true, cancelable: true, inputType: "insertText", data: textarea.value }));
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+            await new Promise((resolve) => setTimeout(resolve, 10000));
+            return [...document.querySelectorAll(".xterm-rows > div")].map((row) => row.textContent).filter(Boolean).slice(-25).join("\\n");
+        })()`);
+    }, { id: viewId, url: iframeSrc, command });
+    console.log("terminal command output:", terminalText);
+    await page.waitForTimeout(1000);
+}
 const holdMs = Number(process.env.PPTB_E2E_HOLD_MS ?? 0);
 if (holdMs > 0) {
     console.log(`holding the workspace open for ${holdMs} ms`);

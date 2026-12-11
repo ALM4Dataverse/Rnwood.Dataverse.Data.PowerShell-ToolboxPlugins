@@ -101,6 +101,13 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
             BeginInvoke(new Action(async () => await TryStartWorkspaceAsync()));
         }
 
+        private void OnConnectionUpdated(ConnectionUpdatedEventArgs e)
+        {
+            latestService = e.Service;
+            latestDetail = e.ConnectionDetail;
+            _ = TryStartWorkspaceAsync();
+        }
+
         private async Task TryStartWorkspaceAsync()
         {
             if (starting)

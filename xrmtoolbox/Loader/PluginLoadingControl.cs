@@ -174,7 +174,7 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader
                             var method = realControl.GetType().GetMethod("OnConnectionUpdated", BindingFlags.NonPublic | BindingFlags.Instance);
                             if (method != null)
                             {
-                                method.Invoke(realControl, new object[] { new ConnectionUpdatedEventArgs(Service, null) });
+                                method.Invoke(realControl, new object[] { new ConnectionUpdatedEventArgs(Service, ConnectionDetail) });
                             }
                         }
                     }));
@@ -190,8 +190,7 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader
 
         private static string EnsureUnzipped(string zipPath, string targetFramework)
         {
-            var localBase = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rnwood.Dataverse.Data.PowerShell", "Plugins", targetFramework);
-            var stampFilePath = Path.Combine(localBase, "assemblyversion.stamp");
+            var pluginsBase = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rnwood.Dataverse.Data.PowerShell", "Plugins", targetFramework);
 
             // Compute expected stamp from zip entry (prefer an 'assemblyversion.stamp' file inside the zip)
             string expectedStamp = null;
@@ -219,6 +218,14 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader
                 throw new InvalidOperationException("Could not determine plugin version from zip file.");
             }
 
+            // Extract into a folder named after the plugin version. XrmToolBox keeps the
+            // previously loaded assemblies locked for the life of the process, so an
+            // in-place replace after an update would fail. A per-version folder means a
+            // new package never has to overwrite files that are still in use.
+            var safeStamp = string.Join("_", expectedStamp.Split(Path.GetInvalidFileNameChars()));
+            var localBase = Path.Combine(pluginsBase, safeStamp);
+            var stampFilePath = Path.Combine(localBase, "assemblyversion.stamp");
+
             // Check if already extracted and stamp matches; treat absence of stamp as non-matching
             bool isValid = false;
             if (Directory.Exists(localBase) && File.Exists(stampFilePath))
@@ -240,7 +247,8 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader
 
             if (!isValid)
             {
-                // Stamp mismatch or absent - delete folder if exists
+                // A partially extracted folder can exist if a previous run was killed.
+                // Delete it if possible; if it is locked, fall back to a unique folder.
                 if (Directory.Exists(localBase))
                 {
                     try { Directory.Delete(localBase, true); } catch { }
@@ -254,9 +262,24 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader
                     ZipFile.ExtractToDirectory(zipPath, tmpDir);
                     // Ensure parent directory exists
                     Directory.CreateDirectory(Path.GetDirectoryName(localBase));
+                    if (Directory.Exists(localBase))
+                    {
+                        localBase = localBase + "_" + Guid.NewGuid().ToString("N");
+                    }
                     // Move temp to final (atomic rename)
                     Directory.Move(tmpDir, localBase);
+                    stampFilePath = Path.Combine(localBase, "assemblyversion.stamp");
                     File.WriteAllText(stampFilePath, expectedStamp);
+
+                    // Best-effort cleanup of older versions. Files loaded by this process
+                    // are locked, so failures here are expected and harmless.
+                    foreach (var dir in Directory.GetDirectories(Path.GetDirectoryName(localBase)))
+                    {
+                        if (!string.Equals(dir, localBase, StringComparison.OrdinalIgnoreCase))
+                        {
+                            try { Directory.Delete(dir, true); } catch { }
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {
