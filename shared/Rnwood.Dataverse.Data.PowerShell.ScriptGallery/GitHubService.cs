@@ -227,9 +227,7 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
                     Credentials = new Credentials(token.AccessToken)
                 };
 
-                // Get current user info
-                var user = await _client.User.Current();
-                _currentUsername = user.Login;
+                _currentUsername = await ResolveLoginAsync(token.AccessToken);
 
                 _currentDeviceFlowResponse = null;
                 SaveToken(token.AccessToken, token.RefreshToken, token.ExpiresIn);
@@ -269,9 +267,53 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
             }
             catch (Exception ex)
             {
-                _currentDeviceFlowResponse = null;
-                return (false, $"Authentication failed: {ex.Message}", false);
+                // Keep the device flow alive so the UI can display the failure and retry the
+                // poll instead of silently waiting forever.
+                return (false, $"Authentication failed: {ex.Message}", true);
             }
+        }
+
+        private async Task<string> ResolveLoginAsync(string accessToken)
+        {
+            try
+            {
+                var user = await _client.User.Current();
+                if (!string.IsNullOrWhiteSpace(user.Login))
+                {
+                    return user.Login;
+                }
+            }
+            catch
+            {
+                // Fall through to the REST endpoint. Some device-flow tokens are rejected by
+                // Octokit's user call even though they work for the REST API.
+            }
+
+            try
+            {
+                using (var http = new HttpClient())
+                {
+                    http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("Rnwood.Dataverse.Data.PowerShell");
+                    var response = await http.GetAsync("https://api.github.com/user");
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var json = JObject.Parse(await response.Content.ReadAsStringAsync());
+                        var login = json["login"]?.ToString();
+                        if (!string.IsNullOrWhiteSpace(login))
+                        {
+                            return login;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Use a placeholder so the gallery can still open; the next API call reports
+                // any real authentication problem.
+            }
+
+            return "GitHub user";
         }
 
         /// <summary>

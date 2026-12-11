@@ -59,12 +59,16 @@ internal sealed class WorkerMethods : IDisposable
     [JsonRpcMethod("workspace/start")]
     public async Task<WorkspaceStartResult> StartAsync(string connectionUrl, string? connectionName, string? connectionId, int connectionSlot, string? accessToken = null)
     {
-        if (String.IsNullOrWhiteSpace(connectionUrl))
-            throw new ArgumentException("A Dataverse connection URL is required.", nameof(connectionUrl));
-
-        if (!Uri.TryCreate(connectionUrl, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
-            throw new ArgumentException("The Dataverse connection URL must be an absolute HTTP or HTTPS URL.", nameof(connectionUrl));
+        // XrmToolBox can open the tool before the user selects a connection. Start the
+        // workspace without a connection in that case; the host restarts it with the URL
+        // when a connection is selected.
+        Uri? uri = null;
+        if (!String.IsNullOrWhiteSpace(connectionUrl))
+        {
+            if (!Uri.TryCreate(connectionUrl, UriKind.Absolute, out uri) ||
+                (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+                throw new ArgumentException("The Dataverse connection URL must be an absolute HTTP or HTTPS URL.", nameof(connectionUrl));
+        }
 
         await _gate.WaitAsync().ConfigureAwait(false);
         try
@@ -72,9 +76,14 @@ internal sealed class WorkerMethods : IDisposable
             if (_host != null)
                 throw new InvalidOperationException("The workspace is already running.");
 
+            var trimmedUrl = (connectionUrl ?? "").TrimEnd('/');
+            var resolvedName = String.IsNullOrWhiteSpace(connectionName)
+                ? (uri?.Host ?? "XrmToolBox")
+                : connectionName;
+
             _host = new WorkspaceHost(
-                connectionUrl.TrimEnd('/'),
-                connectionName ?? uri.Host,
+                trimmedUrl,
+                resolvedName,
                 connectionId,
                 Math.Clamp(connectionSlot, 0, 9),
                 accessToken);
@@ -86,8 +95,8 @@ internal sealed class WorkerMethods : IDisposable
                 Url = _host.Url,
                 WorkspaceDirectory = _host.WorkspaceDirectory,
                 HandshakePath = _host.HandshakePath,
-                ConnectionUrl = connectionUrl.TrimEnd('/'),
-                ConnectionName = connectionName ?? uri.Host,
+                ConnectionUrl = trimmedUrl,
+                ConnectionName = resolvedName,
                 Port = _host.Port
             };
         }

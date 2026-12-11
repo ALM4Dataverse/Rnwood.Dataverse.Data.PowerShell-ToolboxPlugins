@@ -356,11 +356,14 @@ export default function App() {
                                     <div className="section-heading">
                                         <div>
                                             <h2>Sign-in</h2>
-                                            <p className="muted small">Sign in once in the workspace. ToolBox tokens are never reused.</p>
+                                            <p className="muted small">Uses the connection profile and Microsoft sign-in cache from Power Platform ToolBox.</p>
                                         </div>
                                     </div>
                                     <div className="notice info">
-                                        <p>Sign-in opens your browser. Run <code>Connect-DataverseWorkspace</code> without <code>-Interactive</code> to try WAM.</p>
+                                        <p>
+                                            If Microsoft needs consent or MFA, a browser window opens once. The sign-in is cached for
+                                            next time; no separate workspace account is created.
+                                        </p>
                                     </div>
                                 </div>
 

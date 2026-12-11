@@ -9,6 +9,7 @@ import {
     CopyRegular,
     DismissRegular,
     EditRegular,
+    OpenRegular,
     PersonRegular,
     PlayRegular,
     SearchRegular,
@@ -71,6 +72,9 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
     const [detailBusy, setDetailBusy] = useState(false);
     const [comment, setComment] = useState("");
     const [device, setDevice] = useState<{ code: string; uri: string; message: string } | null>(null);
+    const [signInOpen, setSignInOpen] = useState(false);
+    const [signInStatus, setSignInStatus] = useState<"idle" | "starting" | "waiting" | "success" | "error">("idle");
+    const [signInMessage, setSignInMessage] = useState("");
     const [token, setToken] = useState("");
     const [editor, setEditor] = useState<(GallerySave & { id?: string; number?: number }) | null>(null);
     const [copied, setCopied] = useState(false);
@@ -116,22 +120,44 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
     }, [auth.authenticated, refreshList]);
 
     useEffect(() => {
-        if (!device) {
+        if (!device || !signInOpen) {
             return;
         }
+        let cancelled = false;
         const timer = window.setInterval(async () => {
             try {
                 const result = await api.galleryPoll();
+                if (cancelled) {
+                    return;
+                }
                 if (result.success) {
                     setDevice(null);
+                    setSignInStatus("success");
+                    setSignInMessage(result.message || `Signed in as ${result.username ?? "GitHub user"}`);
                     await refreshAuth();
+                    setSignInOpen(false);
+                } else if (result.pending) {
+                    setSignInStatus("waiting");
+                    if (result.message) {
+                        setSignInMessage(result.message);
+                    }
+                } else {
+                    setDevice(null);
+                    setSignInStatus("error");
+                    setSignInMessage(result.message || "Authorization failed. Try again.");
                 }
-            } catch {
-                // Keep polling until the device code expires.
+            } catch (pollError) {
+                if (!cancelled) {
+                    setSignInStatus("error");
+                    setSignInMessage(pollError instanceof Error ? pollError.message : String(pollError));
+                }
             }
         }, 5000);
-        return () => window.clearInterval(timer);
-    }, [device, refreshAuth]);
+        return () => {
+            cancelled = true;
+            window.clearInterval(timer);
+        };
+    }, [device, signInOpen, refreshAuth]);
 
     const openItem = async (item: GalleryItem) => {
         setSelected(item);
@@ -148,6 +174,10 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
     };
 
     const signIn = async () => {
+        setSignInOpen(true);
+        setSignInStatus("starting");
+        setSignInMessage("Contacting GitHub...");
+        setDevice(null);
         setError(null);
         try {
             const result = await api.galleryDevice();
@@ -155,13 +185,18 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                 throw new Error(result.message);
             }
             setDevice({ code: result.userCode, uri: result.verificationUri, message: result.message });
+            setSignInStatus("waiting");
+            setSignInMessage("Authorize GitHub in the browser window, then return here. This dialog updates automatically.");
             openExternal(result.verificationUri);
         } catch (signInError) {
-            setError(signInError instanceof Error ? signInError.message : String(signInError));
+            setSignInStatus("error");
+            setSignInMessage(signInError instanceof Error ? signInError.message : String(signInError));
         }
     };
 
     const signInWithToken = async () => {
+        setSignInStatus("starting");
+        setSignInMessage("Verifying the token...");
         setError(null);
         try {
             const result = await api.galleryToken(token);
@@ -170,9 +205,20 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
             }
             setToken("");
             await refreshAuth();
+            setSignInStatus("success");
+            setSignInMessage(result.message || "Signed in.");
+            setSignInOpen(false);
         } catch (tokenError) {
-            setError(tokenError instanceof Error ? tokenError.message : String(tokenError));
+            setSignInStatus("error");
+            setSignInMessage(tokenError instanceof Error ? tokenError.message : String(tokenError));
         }
+    };
+
+    const cancelSignIn = () => {
+        setDevice(null);
+        setSignInOpen(false);
+        setSignInStatus("idle");
+        setSignInMessage("");
     };
 
     const signOut = async () => {
@@ -296,31 +342,6 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                         <Button appearance="subtle" size="small" icon={<DismissRegular />} onClick={onClose} aria-label="Close gallery" />
                     </div>
                 </header>
-
-                {device ? (
-                    <div className="gallery-auth">
-                        <div>
-                            <strong>Authorize GitHub</strong>
-                            <p>
-                                Open <a href={device.uri} onClick={(event) => { event.preventDefault(); openExternal(device.uri); }}>{device.uri}</a>{" "}
-                                and enter code <code>{device.code}</code>. This panel refreshes automatically.
-                            </p>
-                        </div>
-                        <Button appearance="subtle" size="small" onClick={() => setDevice(null)}>Cancel</Button>
-                    </div>
-                ) : null}
-
-                {!auth.authenticated && !device ? (
-                    <div className="gallery-auth">
-                        <Input
-                            type="password"
-                            placeholder="GitHub personal access token"
-                            value={token}
-                            onChange={(event) => setToken(event.target.value)}
-                        />
-                        <Button appearance="subtle" size="small" onClick={() => void signInWithToken()} disabled={!token}>Use token</Button>
-                    </div>
-                ) : null}
 
                 <div className="gallery-toolbar">
                     <Input
@@ -511,6 +532,72 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                     </div>
                 ) : null}
             </div>
+
+            {signInOpen ? (
+                <div
+                    className="gallery-modal-backdrop"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) {
+                            cancelSignIn();
+                        }
+                    }}
+                >
+                    <div className="gallery-modal" role="dialog" aria-modal="true" aria-labelledby="gallery-auth-title">
+                        <div className="gallery-modal-header">
+                            <h3 id="gallery-auth-title"><PersonRegular /> Authorize GitHub</h3>
+                            <Button appearance="subtle" icon={<DismissRegular />} onClick={cancelSignIn} aria-label="Cancel sign-in" />
+                        </div>
+                        <p className="gallery-modal-lead">
+                            Sign in to browse, load and share community PowerShell scripts. The gallery uses your GitHub account and browser session.
+                        </p>
+
+                        {device ? (
+                            <div className="gallery-device">
+                                <span>Enter this code at GitHub:</span>
+                                <div className="gallery-device-code">
+                                    <code>{device.code}</code>
+                                    <Button
+                                        appearance="subtle"
+                                        size="small"
+                                        icon={<CopyRegular />}
+                                        onClick={() => void navigator.clipboard.writeText(device.code)}
+                                    >
+                                        Copy
+                                    </Button>
+                                </div>
+                                <Button appearance="primary" icon={<OpenRegular />} onClick={() => openExternal(device.uri)}>
+                                    Open GitHub
+                                </Button>
+                                <a href={device.uri} onClick={(event) => { event.preventDefault(); openExternal(device.uri); }}>{device.uri}</a>
+                            </div>
+                        ) : null}
+
+                        <div className={`gallery-auth-status ${signInStatus}`}>
+                            {signInStatus === "starting" || signInStatus === "waiting" ? <Spinner size="tiny" /> : null}
+                            <span>{signInMessage}</span>
+                        </div>
+
+                        {signInStatus === "error" ? (
+                            <Button appearance="secondary" onClick={() => void signIn()}>Try again</Button>
+                        ) : null}
+
+                        <Divider>or use a personal access token</Divider>
+                        <div className="gallery-token-row">
+                            <Input
+                                type="password"
+                                placeholder="GitHub personal access token"
+                                value={token}
+                                onChange={(event) => setToken(event.target.value)}
+                            />
+                            <Button appearance="secondary" onClick={() => void signInWithToken()} disabled={!token}>Use token</Button>
+                        </div>
+
+                        <div className="gallery-modal-actions">
+                            <Button appearance="secondary" onClick={cancelSignIn}>Cancel</Button>
+                        </div>
+                    </div>
+                </div>
+            ) : null}
         </div>
     );
 }

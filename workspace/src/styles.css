@@ -1657,3 +1657,115 @@ kbd {
     color: var(--colorNeutralForeground4, var(--muted));
     font-size: 11px;
 }
+
+/* GitHub sign-in modal */
+.gallery-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgb(0 0 0 / 45%);
+    backdrop-filter: blur(2px);
+}
+
+.gallery-modal {
+    width: min(460px, 100%);
+    max-height: calc(100% - 48px);
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 22px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    box-shadow: 0 18px 48px rgb(0 0 0 / 28%);
+}
+
+.gallery-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.gallery-modal-header h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 18px;
+}
+
+.gallery-modal-lead {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+.gallery-device {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 8px;
+    background: var(--accent-weak);
+}
+
+.gallery-device-code {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.gallery-device-code code {
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    font-size: 20px;
+    letter-spacing: 2px;
+}
+
+.gallery-device a {
+    font-size: 11px;
+    color: var(--muted);
+    word-break: break-all;
+}
+
+.gallery-auth-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 22px;
+    color: var(--muted);
+}
+
+.gallery-auth-status.error {
+    color: var(--danger, #c50f1f);
+}
+
+.gallery-auth-status.success {
+    color: var(--success, #107c10);
+}
+
+.gallery-token-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.gallery-token-row input {
+    flex: 1;
+}
+
+.gallery-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 4px;
+}
