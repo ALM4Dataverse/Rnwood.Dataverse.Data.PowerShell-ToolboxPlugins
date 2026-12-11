@@ -70,12 +70,14 @@ function Connect-DataverseWorkspace {
     .SYNOPSIS
         Connects this workspace to the Dataverse environment selected in Power Platform ToolBox.
     .DESCRIPTION
-        On Windows, tries Web Account Manager (WAM) first so an existing Windows account can be reused.
-        If WAM is unavailable or fails, falls back to the normal interactive browser flow.
+        Uses the interactive browser by default. Use -UseWAM to opt in to Web Account
+        Manager on Windows. WAM may open behind the host window because the module
+        cannot inherit the Electron/XrmToolBox window handle.
     #>
     [CmdletBinding()]
     param(
-        [switch]$Interactive
+        [switch]$Interactive,
+        [switch]$UseWAM
     )
 
     $url = $ConnectionUrl
@@ -94,7 +96,7 @@ function Connect-DataverseWorkspace {
         ErrorAction  = 'Stop'
     }
 
-    $useWam = -not $Interactive -and $IsWindows
+    $useWam = $UseWAM -and -not $Interactive -and $IsWindows
     if ($useWam) {
         $parameters.UseWAM = $true
         Write-Host '  Sign-in:     Windows Account Manager' -ForegroundColor Gray
