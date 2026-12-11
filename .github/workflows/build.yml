@@ -70,9 +70,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
+      - name: Build the shared workspace UI
+        run: |
+          npm ci
+          npm run build:workspace
 
       - name: Build and pack the XrmToolBox plugin
         shell: pwsh
