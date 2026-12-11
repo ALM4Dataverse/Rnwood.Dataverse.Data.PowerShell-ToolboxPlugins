@@ -15,3 +15,5 @@ worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/obj/
 *.log
 tests/**/screenshots/
 /pptb-*.png
+
+/xrmtb-*.png
