@@ -225,7 +225,7 @@ try {
     if ((Test-Path $accessTokenPath) -and -not [string]::IsNullOrWhiteSpace($ConnectionUrl)) {
         try {
             $accessToken = (Get-Content -LiteralPath $accessTokenPath -Raw).Trim()
-            Remove-Item -LiteralPath $accessTokenPath -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $accessTokenPath -Force -Confirm:$false -ErrorAction SilentlyContinue
             if (-not [string]::IsNullOrWhiteSpace($accessToken)) {
                 Write-Host 'Connecting with the XrmToolBox connection token...' -ForegroundColor Gray
                 $connection = Get-DataverseConnection -Url $ConnectionUrl -AccessToken $accessToken -SetAsDefault -ErrorAction Stop
