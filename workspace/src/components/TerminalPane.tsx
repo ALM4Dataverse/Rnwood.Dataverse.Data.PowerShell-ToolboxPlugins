@@ -1,8 +1,16 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { openExternal } from "../api";
+import { api, openExternal, type CompletionItem } from "../api";
+
+interface TerminalCompletion {
+    items: CompletionItem[];
+    left: number;
+    top: number;
+    word: string;
+    selected: number;
+}
 
 interface Props {
     id: string;
@@ -68,6 +76,20 @@ export function TerminalPane({ id, title, token, active, theme, onReady, onExit 
     const terminalRef = useRef<Terminal | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
     const socketRef = useRef<WebSocket | null>(null);
+    const [completion, setCompletion] = useState<TerminalCompletion | null>(null);
+    const completionRef = useRef<TerminalCompletion | null>(null);
+    completionRef.current = completion;
+
+    const insertCompletion = (item: CompletionItem) => {
+        const socket = socketRef.current;
+        if (!socket || socket.readyState !== WebSocket.OPEN) {
+            return;
+        }
+        const word = completionRef.current?.word ?? "";
+        const encoder = new TextEncoder();
+        socket.send(encoder.encode(`${"\x7f".repeat(word.length)}${item.completionText}`));
+        setCompletion(null);
+    };
 
     useEffect(() => {
         const host = hostRef.current;
@@ -145,6 +167,65 @@ export function TerminalPane({ id, title, token, active, theme, onReady, onExit 
         };
 
         terminal.onData((data) => {
+            const current = completionRef.current;
+            if (current) {
+                if (data === "\x1b") {
+                    setCompletion(null);
+                    return;
+                }
+                if (data === "\x1b[B" || data === "\x1b[A") {
+                    const items = current.items;
+                    if (items.length > 0) {
+                        const delta = data === "\x1b[B" ? 1 : -1;
+                        const selected = (current.selected + delta + items.length) % items.length;
+                        setCompletion({ ...current, selected });
+                    }
+                    return;
+                }
+                if (data === "\r") {
+                    if (current.items.length > 0) {
+                        insertCompletion(current.items[current.selected]);
+                    } else {
+                        setCompletion(null);
+                    }
+                    return;
+                }
+                if (data !== "\x00") {
+                    setCompletion(null);
+                }
+            }
+
+            if (data === "\x00") {
+                const buffer = terminal.buffer.active;
+                const line = buffer.getLine(buffer.cursorY + buffer.baseY)?.translateToString(true) ?? "";
+                const cursor = Math.min(buffer.cursorX, line.length);
+                const prefix = line.slice(0, cursor);
+                const match = /([\w-]*)$/.exec(prefix);
+                const word = match?.[1] ?? "";
+                const screen = host.querySelector(".xterm-screen") as HTMLElement | null;
+                const hostRect = host.getBoundingClientRect();
+                const screenRect = screen?.getBoundingClientRect() ?? hostRect;
+                const cellWidth = screenRect.width / Math.max(1, terminal.cols);
+                const cellHeight = screenRect.height / Math.max(1, terminal.rows);
+                const left = Math.min(
+                    Math.max(4, screenRect.left - hostRect.left + buffer.cursorX * cellWidth),
+                    Math.max(4, hostRect.width - 360),
+                );
+                const top = screenRect.top - hostRect.top + (buffer.cursorY + 1) * cellHeight;
+                void api.complete(line, cursor).then((result) => {
+                    setCompletion({
+                        items: result.items.slice(0, 20),
+                        left,
+                        top,
+                        word,
+                        selected: 0,
+                    });
+                }).catch(() => {
+                    setCompletion({ items: [], left, top, word, selected: 0 });
+                });
+                return;
+            }
+
             if (socket.readyState === WebSocket.OPEN) {
                 socket.send(encoder.encode(data));
             }
@@ -207,5 +288,30 @@ export function TerminalPane({ id, title, token, active, theme, onReady, onExit 
         }
     }, [theme]);
 
-    return <div ref={hostRef} className={`terminal-host ${active ? "active" : ""}`} aria-hidden={!active} />;
+    return (
+        <div ref={hostRef} className={`terminal-host ${active ? "active" : ""}`} aria-hidden={!active}>
+            {completion ? (
+                <div className="terminal-completion" style={{ left: completion.left, top: completion.top }}>
+                    {completion.items.length === 0 ? (
+                        <div className="terminal-completion-empty">No suggestions</div>
+                    ) : (
+                        completion.items.map((item, index) => (
+                            <button
+                                key={`${item.completionText}-${index}`}
+                                type="button"
+                                className={`terminal-completion-item ${index === completion.selected ? "selected" : ""}`}
+                                onMouseDown={(event) => {
+                                    event.preventDefault();
+                                    insertCompletion(item);
+                                }}
+                            >
+                                <span>{item.listItemText || item.completionText}</span>
+                                {item.resultType ? <small>{item.resultType}</small> : null}
+                            </button>
+                        ))
+                    )}
+                </div>
+            ) : null}
+        </div>
+    );
 }

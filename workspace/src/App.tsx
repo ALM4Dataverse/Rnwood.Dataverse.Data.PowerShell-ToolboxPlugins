@@ -62,6 +62,7 @@ export default function App() {
     const [notice, setNotice] = useState<string | null>(null);
     const [connectBusy, setConnectBusy] = useState(false);
     const [galleryOpen, setGalleryOpen] = useState(false);
+    const autoConnectRef = useRef<string | null>(null);
     const [leftWidth, setLeftWidth] = useState(64);
     const [editorHeight, setEditorHeight] = useState(42);
     const loadedScripts = useRef(false);
@@ -301,6 +302,21 @@ export default function App() {
             setConnectBusy(false);
         }
     }, [activeTerminal, addTerminal, waitForTerminal]);
+
+    useEffect(() => {
+        if (!connection || connection.name === "Smoke Environment" || connection.state === "connected") {
+            return;
+        }
+        if (!activeTerminal || !readyTerminals.has(activeTerminal)) {
+            return;
+        }
+        const key = connection.url ?? "";
+        if (!key || autoConnectRef.current === key) {
+            return;
+        }
+        autoConnectRef.current = key;
+        void connect();
+    }, [activeTerminal, connect, connection, readyTerminals]);
 
     const runScript = useCallback(async () => {
         if (!activeScriptTab || !activeScriptTab.content.trim()) {

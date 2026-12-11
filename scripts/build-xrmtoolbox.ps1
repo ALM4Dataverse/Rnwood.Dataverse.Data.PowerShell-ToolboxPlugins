@@ -58,6 +58,7 @@ while ($parts.Count -lt 4) { $parts += '0' }
 $assemblyVersion = ($parts | Select-Object -First 4) -join '.'
 
 Write-Host "Packing XrmToolBox plugin $assemblyVersion..." -ForegroundColor Cyan
+Remove-Item (Join-Path $artifacts "Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader.*.nupkg") -Force -ErrorAction SilentlyContinue
 dotnet pack $loaderProject -c Release -p:Version=$assemblyVersion -p:PackageVersion=$assemblyVersion -o $artifacts
 if ($LASTEXITCODE -ne 0) { throw "dotnet pack failed with exit code $LASTEXITCODE." }
 

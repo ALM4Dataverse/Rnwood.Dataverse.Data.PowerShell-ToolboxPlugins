@@ -1163,3 +1163,50 @@ kbd {
     .gallery-body { grid-template-columns: 1fr; }
     .gallery-list { max-height: 220px; border-right: 0; border-bottom: 1px solid var(--border); }
 }
+.terminal-host {
+    position: relative;
+}
+
+.terminal-completion {
+    position: absolute;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    width: min(360px, calc(100% - 8px));
+    max-height: 240px;
+    overflow: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+}
+
+.terminal-completion-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 8px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.terminal-completion-item:hover,
+.terminal-completion-item.selected {
+    background: var(--accent-weak);
+}
+
+.terminal-completion-item small {
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.terminal-completion-empty {
+    padding: 8px;
+    color: var(--muted);
+}

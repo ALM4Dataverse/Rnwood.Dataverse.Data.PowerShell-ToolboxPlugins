@@ -28,17 +28,20 @@ for (const name of ["connections.json", "user-settings.json", path.join("tools",
     }
 }
 
-const connection = {
-    id: "11111111-1111-1111-1111-111111111111",
-    name: "Smoke Environment",
-    url: "https://smoke.crm.dynamics.com",
-    environment: "Dev",
-    authenticationType: "interactive",
-    browserType: "default",
-    createdAt: new Date().toISOString(),
-    lastUsedAt: new Date().toISOString(),
-};
-fs.writeFileSync(path.join(userData, "connections.json"), JSON.stringify({ connections: [connection] }, null, 2));
+const requestedConnectionName = process.env.PPTB_CONNECTION_NAME;
+if (!requestedConnectionName) {
+    const connection = {
+        id: "11111111-1111-1111-1111-111111111111",
+        name: "Smoke Environment",
+        url: "https://smoke.crm.dynamics.com",
+        environment: "Dev",
+        authenticationType: "interactive",
+        browserType: "default",
+        createdAt: new Date().toISOString(),
+        lastUsedAt: new Date().toISOString(),
+    };
+    fs.writeFileSync(path.join(userData, "connections.json"), JSON.stringify({ connections: [connection] }, null, 2));
+}
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(toolPath, "package.json"), "utf8"));
 const pptbConfig = JSON.parse(fs.readFileSync(path.join(toolPath, "pptb.config.json"), "utf8"));
@@ -114,8 +117,14 @@ while (Date.now() < toolDeadline) {
     await page.waitForTimeout(1000);
 }
 if (!tool) throw new Error("The workspace tool was not loaded.");
-const connections = await page.evaluate(async () => await window.toolboxAPI.connections.getAll());
-const connectionId = connections[0]?.id ?? null;
+const connectionId = await page.evaluate(
+    async (name) => {
+        const list = await window.toolboxAPI.connections.getAll();
+        const selected = name ? list.find((candidate) => candidate.name === name) : list[0];
+        return selected?.id ?? null;
+    },
+    requestedConnectionName ?? null,
+);
 
 // Grant the loopback frame permissions up front. In the UI this is the "Permission Request"
 // modal; granting through the host API keeps the automated test focused on the tool itself.
@@ -340,6 +349,7 @@ if (!process.env.PPTB_E2E_KEEP_GALLERY) {
     }, { id: viewId, url: iframeSrc });
 }
 
+if (!process.env.PPTB_E2E_SKIP_ACTIONS) {
 const marker = path.join(os.tmpdir(), `pptb-ui-run-${Date.now()}.txt`);
 const runScript = `[System.IO.File]::WriteAllText('${marker.replace(/'/g, "''")}', 'ui-e2e-ok')`;
 const workspaceCalls = await app.evaluate(async ({ webContents }, { id, url, runScript }) => {
@@ -412,6 +422,7 @@ const runFile = await waitFor(() => {
 }, "the Run button to submit the editor script", 30000);
 const submitted = fs.readFileSync(runFile, "utf8");
 console.log("editor run script includes module check:", submitted.includes("Get-Module -Name Rnwood.Dataverse.Data.PowerShell"));
+}
 
 const holdMs = Number(process.env.PPTB_E2E_HOLD_MS ?? 0);
 if (holdMs > 0) {

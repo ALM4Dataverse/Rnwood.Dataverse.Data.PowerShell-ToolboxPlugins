@@ -1,5 +1,11 @@
 # Development and maintenance
 
+## Screenshot requirement
+
+Every user-visible screen must have a current screenshot in `docs/images/screens/` and an entry in
+[`screenshots.md`](./screenshots.md). A pull request that changes a screen must update its screenshot
+in the same pull request. This applies to both the ToolBox tool and the XrmToolBox plugin.
+
 ## Requirements
 
 - Node.js 22 or later and npm 11 or later.

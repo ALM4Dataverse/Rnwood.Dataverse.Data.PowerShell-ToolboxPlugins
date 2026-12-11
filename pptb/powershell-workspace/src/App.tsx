@@ -356,18 +356,11 @@ export default function App() {
                                     <div className="section-heading">
                                         <div>
                                             <h2>Sign-in</h2>
-                                            <p className="muted small">Explicit and visible — the workspace never reads ToolBox tokens.</p>
+                                            <p className="muted small">Sign in once in the workspace. ToolBox tokens are never reused.</p>
                                         </div>
                                     </div>
                                     <div className="notice info">
-                                        <div>
-                                            <strong>Windows Account Manager</strong>
-                                            <p>
-                                                On Windows the workspace tries WAM first, then falls back to interactive browser
-                                                sign-in. On macOS and Linux it uses the interactive browser flow. You can retry
-                                                at any time with <code>Connect-DataverseWorkspace</code>.
-                                            </p>
-                                        </div>
+                                        <p>Windows uses WAM with a browser fallback; macOS and Linux use the browser.</p>
                                     </div>
                                 </div>
 
@@ -375,27 +368,20 @@ export default function App() {
                                     <div className="section-heading">
                                         <div>
                                             <h2>Safety</h2>
-                                            <p className="muted small">Destructive commands are confirmed by default.</p>
+                                            <p className="muted small">Destructive commands prompt before changing data.</p>
                                         </div>
                                     </div>
                                     <div className="notice warning">
-                                        <div>
-                                            <strong>Standard confirmations are on</strong>
-                                            <p>
-                                                The workspace sets PowerShell's <code>$ConfirmPreference</code> to{" "}
-                                                <code>Medium</code>, so cmdlets that support confirmation ask before changing
-                                                data or metadata. Use <code>Set-RnwoodWorkspaceConfirmation</code> to change the
-                                                level and <code>Reset-RnwoodWorkspaceConfirmation</code> to restore the standard
-                                                default at any time.
-                                            </p>
-                                        </div>
+                                        <p>
+                                            <code>$ConfirmPreference</code> is <code>Medium</code>; use{" "}
+                                            <code>Reset-RnwoodWorkspaceConfirmation</code> to restore it.
+                                        </p>
                                     </div>
                                 </div>
 
                                 <div className="start-row">
                                     <div className="start-hint muted small">
-                                        Starts a native PowerShell 7 worker, a loopback workspace and the bundled module. The
-                                        first launch may ask you to allow the native worker.
+                                        Starts the native PowerShell worker and bundled module. The first launch asks to allow it.
                                     </div>
                                     <div className="start-actions">
                                         <button type="button" className="button primary large" onClick={() => void startWorkspace()} disabled={!connection}>
