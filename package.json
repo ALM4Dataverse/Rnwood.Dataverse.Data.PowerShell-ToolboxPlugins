@@ -1,0 +1,22 @@
+{
+  "name": "@alm4dataverse/rnwood-dataverse-powershell-toolboxplugins",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Power Platform ToolBox tooling for the Rnwood.Dataverse.Data.PowerShell module",
+  "license": "MIT",
+  "workspaces": [
+    "pptb/*",
+    "workspace"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "build:tool": "npm run build --workspace @alm4dataverse/powershell-scripting-workspace",
+    "build:workspace": "npm run build --workspace @alm4dataverse/rnwood-powershell-workspace-ui",
+    "pack:worker": "pwsh -NoProfile -File scripts/build.ps1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

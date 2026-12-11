@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>rnwood-powershell-workspace</ToolCommandName>
+    <PackageId>Rnwood.Dataverse.Data.PowerShell.ToolboxWorker</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Rob Wood and project contributors</Authors>
+    <Description>Dataverse PowerShell Scripting Workspace worker for Power Platform ToolBox. Hosts the Rnwood.Dataverse.Data.PowerShell module and proxies Dataverse calls through the ToolBox Web API.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins</RepositoryUrl>
+    <PackageTags>PowerPlatform;ToolBox;Dataverse;PowerShell;PPTB</PackageTags>
+    <RollForward>Major</RollForward>
+    <NoWarn>$(NoWarn);VSTHRD103;VSTHRD002;VSTHRD105</NoWarn>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Porta.Pty" Version="2.2.4" />
+    <PackageReference Include="StreamJsonRpc" Version="2.26.154" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Scripts\bootstrap.ps1" />
+    <EmbeddedResource Include="Scripts\completion-host.ps1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Populated by scripts/build.ps1 before packing. Pack them once, under the tool's payload
+         folder, rather than in content/ and contentFiles/ as well. -->
+    <None Include="module\**\*" Condition="Exists('module')"
+          Pack="true"
+          PackagePath="tools/net10.0/any/module/%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="wwwroot\**\*" Condition="Exists('wwwroot')"
+          Pack="true"
+          PackagePath="tools/net10.0/any/wwwroot/%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
+
+
+
+

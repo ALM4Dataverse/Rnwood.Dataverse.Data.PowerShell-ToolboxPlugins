@@ -1,0 +1,93 @@
+{
+  "name": "@alm4dataverse/powershell-scripting-workspace",
+  "version": "0.1.0",
+  "type": "module",
+  "displayName": "Dataverse PowerShell Scripting Workspace",
+  "description": "Run the Rnwood.Dataverse.Data.PowerShell module in a full PowerShell console and script editor inside Power Platform ToolBox.",
+  "main": "index.html",
+  "icon": "icon/workspace.svg",
+  "author": "ALM4Dataverse",
+  "keywords": [
+    "powerplatform",
+    "dataverse",
+    "toolbox",
+    "pptb",
+    "powershell",
+    "scripting",
+    "rnwood"
+  ],
+  "license": "MIT",
+  "contributors": [
+    {
+      "name": "Rob Wood",
+      "url": "https://github.com/rnwood"
+    },
+    {
+      "name": "ALM4Dataverse",
+      "url": "https://github.com/ALM4Dataverse"
+    }
+  ],
+  "configurations": {
+    "repository": "https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins/tree/main/pptb/powershell-workspace",
+    "website": "https://github.com/rnwood/Rnwood.Dataverse.Data.PowerShell",
+    "readmeUrl": "https://raw.githubusercontent.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins/main/pptb/powershell-workspace/README.md"
+  },
+  "features": {
+    "connections": 1,
+    "minAPI": "1.2.8"
+  },
+  "cspExceptions": {
+    "frame-src": [
+      {
+        "domain": "http://127.0.0.1:*",
+        "exceptionReason": "Embeds the PowerShell workspace served by this computer's loopback interface. The wildcard port is required because the worker chooses a free port. No data leaves the machine."
+      },
+      {
+        "domain": "http://localhost:*",
+        "exceptionReason": "Fallback loopback host for the embedded PowerShell workspace on systems where the 127.0.0.1 HTTP listener prefix is unavailable."
+      }
+    ]
+  },
+  "homepage": "https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins",
+  "bugs": {
+    "url": "https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins.git",
+    "directory": "pptb/powershell-workspace"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@pptb/types": "^1.2.8",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "files": [
+    "dist",
+    "pptb.config.json",
+    "README.md",
+    "CHANGELOG.md"
+  ]
+}

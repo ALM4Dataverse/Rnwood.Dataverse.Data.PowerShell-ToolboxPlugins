@@ -1,0 +1,161 @@
+export interface HostConnection {
+    id: string;
+    name: string;
+    url: string;
+    environment?: string;
+}
+
+export interface HostNotification {
+    title: string;
+    body: string;
+    type?: "info" | "success" | "warning" | "error";
+    duration?: number;
+}
+
+export interface HostWorkerSession {
+    ready: Promise<void>;
+    request<T = unknown>(method: string, params?: unknown): Promise<T>;
+    notify(method: string, params?: unknown): Promise<void>;
+    stop(): Promise<void>;
+    dispose(): Promise<void>;
+}
+
+export interface Host {
+    kind: "desktop" | "vscode" | "browser";
+    isAvailable: boolean;
+    isDesktop: boolean;
+    getTheme(): Promise<"light" | "dark">;
+    getConnections(): Promise<HostConnection[]>;
+    getActiveConnection(): Promise<HostConnection | null>;
+    connectWorker(): Promise<HostWorkerSession>;
+    openExternal(url: string): Promise<void>;
+    copyText(text: string): Promise<void>;
+    notify(options: HostNotification): Promise<void>;
+    guardClose(): Promise<void>;
+    releaseClose(): Promise<void>;
+    getSetting<T>(key: string): Promise<T | undefined>;
+    setSetting(key: string, value: unknown): Promise<void>;
+}
+
+type ToolboxWindow = Window & { toolboxAPI?: ToolBoxAPI.API };
+
+function detectKind(): "desktop" | "vscode" | "browser" {
+    const hasVsCodeApi = typeof (window as unknown as { acquireVsCodeApi?: unknown }).acquireVsCodeApi === "function";
+    if (hasVsCodeApi || window.location.protocol === "vscode-webview:") {
+        return "vscode";
+    }
+    if (typeof window.toolboxAPI !== "undefined") {
+        return "desktop";
+    }
+    return "browser";
+}
+
+function requireApi(): ToolBoxAPI.API {
+    const api = (window as ToolboxWindow).toolboxAPI;
+    if (!api) {
+        throw new Error("Power Platform ToolBox is not available in this window.");
+    }
+    return api;
+}
+
+export function createHost(): Host {
+    const kind = detectKind();
+    const isAvailable = typeof window.toolboxAPI !== "undefined";
+
+    return {
+        kind,
+        isAvailable,
+        isDesktop: kind === "desktop",
+        async getTheme() {
+            if (!isAvailable) {
+                return "light";
+            }
+            try {
+                return await requireApi().utils.getCurrentTheme();
+            } catch {
+                return "light";
+            }
+        },
+        async getConnections() {
+            if (!isAvailable) {
+                return [];
+            }
+            const connections = await requireApi().connections.getConnections();
+            return connections
+                .filter((connection): connection is ToolBoxAPI.Connection => connection !== null)
+                .map((connection) => ({
+                    id: connection.id,
+                    name: connection.name,
+                    url: connection.url,
+                    environment: connection.environment,
+                }));
+        },
+        async getActiveConnection() {
+            if (!isAvailable) {
+                return null;
+            }
+            const connection = await requireApi().connections.getActiveConnection();
+            return connection
+                ? {
+                      id: connection.id,
+                      name: connection.name,
+                      url: connection.url,
+                      environment: connection.environment,
+                  }
+                : null;
+        },
+        async connectWorker() {
+            const session = await requireApi().workers.connect("workspace", {});
+            await session.ready;
+            return session;
+        },
+        async openExternal(url: string) {
+            const parsed = new URL(url);
+            if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+                throw new Error("Only http and https links can be opened.");
+            }
+            try {
+                await requireApi().utils.openInConnectionBrowser(url);
+            } catch {
+                window.open(url, "_blank", "noopener,noreferrer");
+            }
+        },
+        async copyText(text: string) {
+            await requireApi().utils.copyToClipboard(text);
+        },
+        async notify(options: HostNotification) {
+            if (!isAvailable) {
+                return;
+            }
+            await requireApi().utils.showNotification(options);
+        },
+        async guardClose() {
+            if (!isAvailable) {
+                return;
+            }
+            await requireApi().preventClose();
+        },
+        async releaseClose() {
+            if (!isAvailable) {
+                return;
+            }
+            await requireApi().releasePreventClose();
+        },
+        async getSetting<T>(key: string) {
+            if (!isAvailable) {
+                return undefined;
+            }
+            try {
+                return (await requireApi().settings.get(key)) as T | undefined;
+            } catch {
+                return undefined;
+            }
+        },
+        async setSetting(key: string, value: unknown) {
+            if (!isAvailable) {
+                return;
+            }
+            await requireApi().settings.set(key, value);
+        },
+    };
+}

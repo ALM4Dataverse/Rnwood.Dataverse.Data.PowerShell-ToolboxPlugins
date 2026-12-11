@@ -1,0 +1,51 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check and test
+        run: |
+          npm test
+          npm run build
+
+      - name: Build the worker and workspace payload
+        shell: pwsh
+        run: ./scripts/build.ps1 -SkipNpm
+
+      - name: Worker smoke test
+        shell: pwsh
+        run: |
+          node tests/worker-smoke.mjs "worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/bin/Release/net10.0/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker.dll"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worker-package
+          path: artifacts/worker/*.nupkg
+          if-no-files-found: error
+          retention-days: 7

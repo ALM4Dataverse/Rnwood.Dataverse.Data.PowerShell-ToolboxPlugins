@@ -1,0 +1,175 @@
+import { useEffect, useRef } from "react";
+import * as monaco from "monaco-editor";
+import { api, type ScriptTab } from "../api";
+
+
+interface Props {
+    tabs: ScriptTab[];
+    activeId: string;
+    theme: "light" | "dark";
+    onChange: (id: string, content: string) => void;
+    onCompletionStatus: (status: "ready" | "error", message?: string) => void;
+}
+
+function completionKind(resultType?: string): monaco.languages.CompletionItemKind {
+    switch (resultType) {
+        case "Command":
+        case "Function":
+            return monaco.languages.CompletionItemKind.Function;
+        case "ParameterName":
+        case "Property":
+            return monaco.languages.CompletionItemKind.Property;
+        case "Variable":
+            return monaco.languages.CompletionItemKind.Variable;
+        case "Method":
+            return monaco.languages.CompletionItemKind.Method;
+        case "Type":
+            return monaco.languages.CompletionItemKind.Class;
+        case "Keyword":
+            return monaco.languages.CompletionItemKind.Keyword;
+        case "Provider":
+            return monaco.languages.CompletionItemKind.Module;
+        default:
+            return monaco.languages.CompletionItemKind.Text;
+    }
+}
+
+export function EditorPane({ tabs, activeId, theme, onChange, onCompletionStatus }: Props) {
+    const hostRef = useRef<HTMLDivElement>(null);
+    const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+    const modelsRef = useRef<Map<string, monaco.editor.ITextModel>>(new Map());
+    const activeIdRef = useRef(activeId);
+    const onChangeRef = useRef(onChange);
+    const statusRef = useRef(onCompletionStatus);
+
+    activeIdRef.current = activeId;
+    onChangeRef.current = onChange;
+    statusRef.current = onCompletionStatus;
+
+    useEffect(() => {
+        const host = hostRef.current;
+        if (!host) {
+            return;
+        }
+
+        const editor = monaco.editor.create(host, {
+            value: "",
+            language: "powershell",
+            theme: theme === "dark" ? "vs-dark" : "vs",
+            automaticLayout: true,
+            fontSize: 13,
+            lineHeight: 1.35,
+            minimap: { enabled: true, maxColumn: 80 },
+            scrollBeyondLastLine: false,
+            wordWrap: "on",
+            renderWhitespace: "selection",
+            fontFamily: '"Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace',
+            padding: { top: 8, bottom: 8 },
+            suggest: { showWords: false, preview: true },
+        });
+        editorRef.current = editor;
+
+        const subscription = editor.onDidChangeModelContent(() => {
+            const model = editor.getModel();
+            if (!model) {
+                return;
+            }
+            const entry = Array.from(modelsRef.current.entries()).find(([, candidate]) => candidate === model);
+            if (entry) {
+                onChangeRef.current(entry[0], model.getValue());
+            }
+        });
+
+        const completionProvider = monaco.languages.registerCompletionItemProvider("powershell", {
+            triggerCharacters: ["-", "$", ".", " ", "{"],
+            provideCompletionItems: async (model, position) => {
+                try {
+                    const offset = model.getOffsetAt(position);
+                    const result = await api.complete(model.getValue(), offset);
+                    const word = model.getWordUntilPosition(position);
+                    const range = {
+                        startLineNumber: position.lineNumber,
+                        endLineNumber: position.lineNumber,
+                        startColumn: word.startColumn,
+                        endColumn: word.endColumn,
+                    };
+                    statusRef.current("ready");
+                    return {
+                        suggestions: result.items.map((item) => ({
+                            label: item.listItemText || item.completionText,
+                            kind: completionKind(item.resultType),
+                            insertText: item.completionText,
+                            detail: item.resultType,
+                            documentation: item.toolTip
+                                ? { value: item.toolTip, isTrusted: false }
+                                : undefined,
+                            range,
+                        })),
+                    };
+                } catch (error) {
+                    statusRef.current("error", error instanceof Error ? error.message : String(error));
+                    return { suggestions: [] };
+                }
+            },
+        });
+
+        const observer = new ResizeObserver(() => editor.layout());
+        observer.observe(host);
+
+        return () => {
+            observer.disconnect();
+            completionProvider.dispose();
+            subscription.dispose();
+            editor.dispose();
+            for (const model of modelsRef.current.values()) {
+                model.dispose();
+            }
+            modelsRef.current.clear();
+            editorRef.current = null;
+        };
+        // Monaco is created once; tab and handler changes are handled by the effects below.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        const editor = editorRef.current;
+        if (!editor) {
+            return;
+        }
+
+        const models = modelsRef.current;
+        for (const tab of tabs) {
+            let model = models.get(tab.id);
+            if (!model) {
+                model = monaco.editor.createModel(tab.content, "powershell");
+                models.set(tab.id, model);
+            } else if (model.getValue() !== tab.content) {
+                model.setValue(tab.content);
+            }
+        }
+
+        for (const id of Array.from(models.keys())) {
+            if (!tabs.some((tab) => tab.id === id)) {
+                models.get(id)?.dispose();
+                models.delete(id);
+            }
+        }
+
+        const active = models.get(activeId);
+        if (active && editor.getModel() !== active) {
+            const viewState = editor.saveViewState();
+            editor.setModel(active);
+            if (viewState) {
+                editor.restoreViewState(viewState);
+            }
+        }
+        editor.focus();
+    }, [tabs, activeId]);
+
+    useEffect(() => {
+        monaco.editor.setTheme(theme === "dark" ? "vs-dark" : "vs");
+    }, [theme]);
+
+    return <div ref={hostRef} className="editor-host" />;
+}
+
