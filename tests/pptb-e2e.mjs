@@ -320,7 +320,8 @@ const galleryOpened = await app.evaluate(async ({ webContents }, { id, url }) =>
     const frame = frames.find((candidate) => candidate.url === url);
     if (!frame) return null;
     return await frame.executeJavaScript(`(async () => {
-        const button = [...document.querySelectorAll("button")].find((candidate) => candidate.textContent.trim() === "Gallery");
+        const button = document.querySelector('[aria-label="Script gallery"]') ??
+            [...document.querySelectorAll("button")].find((candidate) => candidate.textContent.trim() === "Gallery");
         if (!button) return "no gallery button";
         button.click();
         await new Promise((resolve) => setTimeout(resolve, 500));
@@ -329,13 +330,15 @@ const galleryOpened = await app.evaluate(async ({ webContents }, { id, url }) =>
 }, { id: viewId, url: iframeSrc });
 console.log("gallery:", galleryOpened);
 
-await app.evaluate(async ({ webContents }, { id, url }) => {
-    const view = webContents.fromId(id);
-    const frames = view.mainFrame.framesInSubtree ?? view.mainFrame.frames ?? [];
-    const frame = frames.find((candidate) => candidate.url === url);
-    if (!frame) return;
-    await frame.executeJavaScript(`document.querySelector('[aria-label="Close gallery"]')?.click()`);
-}, { id: viewId, url: iframeSrc });
+if (!process.env.PPTB_E2E_KEEP_GALLERY) {
+    await app.evaluate(async ({ webContents }, { id, url }) => {
+        const view = webContents.fromId(id);
+        const frames = view.mainFrame.framesInSubtree ?? view.mainFrame.frames ?? [];
+        const frame = frames.find((candidate) => candidate.url === url);
+        if (!frame) return;
+        await frame.executeJavaScript(`document.querySelector('[aria-label="Close gallery"]')?.click()`);
+    }, { id: viewId, url: iframeSrc });
+}
 
 const marker = path.join(os.tmpdir(), `pptb-ui-run-${Date.now()}.txt`);
 const runScript = `[System.IO.File]::WriteAllText('${marker.replace(/'/g, "''")}', 'ui-e2e-ok')`;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Input } from "@fluentui/react-components";
+import { Button, Input, Tooltip } from "@fluentui/react-components";
 import {
     AddRegular,
     ArrowClockwiseRegular,
@@ -263,27 +263,27 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                 <header className="gallery-header">
                     <div>
                         <h2>Script gallery</h2>
-                        <p>Browse and share Rnwood.Dataverse.Data.PowerShell scripts from GitHub Discussions.</p>
+                        <p>Browse and share scripts from GitHub Discussions.</p>
                     </div>
                     <div className="gallery-header-actions">
                         {auth.authenticated ? (
                             <>
                                 <span className="chip ready">{auth.username}</span>
-                                <Button appearance="subtle" size="small" icon={<SignOutRegular />} onClick={() => void signOut()}>
-                                    Sign out
-                                </Button>
+                                <Tooltip content="Sign out" relationship="label">
+                                    <Button appearance="subtle" size="small" icon={<SignOutRegular />} onClick={() => void signOut()} aria-label="Sign out" />
+                                </Tooltip>
                             </>
                         ) : (
                             <Button appearance="primary" size="small" onClick={() => void signIn()}>
-                                Sign in with GitHub
+                                Sign in
                             </Button>
                         )}
-                        <Button appearance="subtle" size="small" icon={<AddRegular />} onClick={startCreate}>
-                            New script
-                        </Button>
-                        <Button appearance="subtle" size="small" icon={<ArrowClockwiseRegular />} onClick={() => void refreshList()}>
-                            Refresh
-                        </Button>
+                        <Tooltip content="New script" relationship="label">
+                            <Button appearance="subtle" size="small" icon={<AddRegular />} onClick={startCreate} aria-label="New script" />
+                        </Tooltip>
+                        <Tooltip content="Refresh" relationship="label">
+                            <Button appearance="subtle" size="small" icon={<ArrowClockwiseRegular />} onClick={() => void refreshList()} aria-label="Refresh" />
+                        </Tooltip>
                         <Button appearance="subtle" size="small" icon={<DismissRegular />} onClick={onClose} aria-label="Close gallery" />
                     </div>
                 </header>

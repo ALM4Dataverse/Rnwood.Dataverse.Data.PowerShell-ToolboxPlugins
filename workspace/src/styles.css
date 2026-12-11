@@ -1018,8 +1018,8 @@ kbd {
 .gallery-editor-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    gap: 6px;
+    flex-wrap: nowrap;
 }
 
 .gallery-auth,
