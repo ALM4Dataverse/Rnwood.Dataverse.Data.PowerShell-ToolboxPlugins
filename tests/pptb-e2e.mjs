@@ -340,6 +340,29 @@ const galleryOpened = await app.evaluate(async ({ webContents }, { id, url }) =>
 }, { id: viewId, url: iframeSrc });
 console.log("gallery:", galleryOpened);
 
+if (process.env.PPTB_GALLERY_STATE) {
+    const state = process.env.PPTB_GALLERY_STATE;
+    await app.evaluate(async ({ webContents }, { id, url, state }) => {
+        const view = webContents.fromId(id);
+        const frames = view.mainFrame.framesInSubtree ?? view.mainFrame.frames ?? [];
+        const frame = frames.find((candidate) => candidate.url === url);
+        if (!frame) return;
+        await frame.executeJavaScript(`(async () => {
+            for (let attempt = 0; attempt < 40; attempt++) {
+                if (document.querySelector(".gallery-card")) break;
+                await new Promise((resolve) => setTimeout(resolve, 250));
+            }
+            if (${JSON.stringify(state)} === "detail") {
+                document.querySelector(".gallery-card")?.click();
+            } else if (${JSON.stringify(state)} === "editor") {
+                [...document.querySelectorAll("button")].find((button) => button.textContent.includes("New script"))?.click();
+            }
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+        })()`);
+    }, { id: viewId, url: iframeSrc, state });
+    await page.waitForTimeout(3000);
+}
+
 if (!process.env.PPTB_E2E_KEEP_GALLERY) {
     await app.evaluate(async ({ webContents }, { id, url }) => {
         const view = webContents.fromId(id);

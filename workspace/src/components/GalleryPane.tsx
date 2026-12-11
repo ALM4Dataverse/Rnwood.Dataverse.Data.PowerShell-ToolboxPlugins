@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Input, Tooltip } from "@fluentui/react-components";
+import { Avatar, Badge, Button, Checkbox, Divider, Dropdown, Input, Option, Spinner, Textarea, Tooltip } from "@fluentui/react-components";
 import {
     AddRegular,
+    AppsRegular,
     ArrowClockwiseRegular,
+    CheckmarkRegular,
+    CommentRegular,
+    CopyRegular,
     DismissRegular,
     EditRegular,
+    PersonRegular,
     PlayRegular,
+    SearchRegular,
     SignOutRegular,
     ThumbDislikeRegular,
     ThumbLikeRegular,
@@ -67,6 +73,7 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
     const [device, setDevice] = useState<{ code: string; uri: string; message: string } | null>(null);
     const [token, setToken] = useState("");
     const [editor, setEditor] = useState<(GallerySave & { id?: string; number?: number }) | null>(null);
+    const [copied, setCopied] = useState(false);
 
     const refreshAuth = useCallback(async () => {
         try {
@@ -101,9 +108,12 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
     }, [refreshAuth]);
 
     useEffect(() => {
+        if (!auth.authenticated) {
+            return;
+        }
         const timer = window.setTimeout(() => void refreshList(), 300);
         return () => window.clearTimeout(timer);
-    }, [refreshList]);
+    }, [auth.authenticated, refreshList]);
 
     useEffect(() => {
         if (!device) {
@@ -260,27 +270,26 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
     return (
         <div className="gallery-overlay" role="dialog" aria-modal="true" aria-label="Script gallery">
             <div className="gallery-dialog">
-                <header className="gallery-header">
-                    <div>
-                        <h2>Script gallery</h2>
-                        <p>Browse and share scripts from GitHub Discussions.</p>
+                <header className="gallery-hero">
+                    <div className="gallery-hero-title">
+                        <span className="gallery-hero-mark"><AppsRegular /></span>
+                        <div>
+                            <h2>Script gallery</h2>
+                            <p>Community scripts from GitHub Discussions</p>
+                        </div>
                     </div>
-                    <div className="gallery-header-actions">
+                    <div className="gallery-hero-actions">
                         {auth.authenticated ? (
                             <>
-                                <span className="chip ready">{auth.username}</span>
+                                <Badge appearance="tint" color="success" icon={<PersonRegular />}>{auth.username}</Badge>
                                 <Tooltip content="Sign out" relationship="label">
                                     <Button appearance="subtle" size="small" icon={<SignOutRegular />} onClick={() => void signOut()} aria-label="Sign out" />
                                 </Tooltip>
                             </>
                         ) : (
-                            <Button appearance="primary" size="small" onClick={() => void signIn()}>
-                                Sign in
-                            </Button>
+                            <Button appearance="primary" size="small" icon={<PersonRegular />} onClick={() => void signIn()}>Sign in</Button>
                         )}
-                        <Tooltip content="New script" relationship="label">
-                            <Button appearance="subtle" size="small" icon={<AddRegular />} onClick={startCreate} aria-label="New script" />
-                        </Tooltip>
+                        <Button appearance="primary" size="small" icon={<AddRegular />} onClick={startCreate}>New script</Button>
                         <Tooltip content="Refresh" relationship="label">
                             <Button appearance="subtle" size="small" icon={<ArrowClockwiseRegular />} onClick={() => void refreshList()} aria-label="Refresh" />
                         </Tooltip>
@@ -294,7 +303,7 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                             <strong>Authorize GitHub</strong>
                             <p>
                                 Open <a href={device.uri} onClick={(event) => { event.preventDefault(); openExternal(device.uri); }}>{device.uri}</a>{" "}
-                                and enter code <code>{device.code}</code>. This panel will refresh automatically.
+                                and enter code <code>{device.code}</code>. This panel refreshes automatically.
                             </p>
                         </div>
                         <Button appearance="subtle" size="small" onClick={() => setDevice(null)}>Cancel</Button>
@@ -303,9 +312,9 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
 
                 {!auth.authenticated && !device ? (
                     <div className="gallery-auth">
-                        <input
+                        <Input
                             type="password"
-                            placeholder="Or paste a GitHub personal access token"
+                            placeholder="GitHub personal access token"
                             value={token}
                             onChange={(event) => setToken(event.target.value)}
                         />
@@ -315,111 +324,157 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
 
                 <div className="gallery-toolbar">
                     <Input
+                        className="gallery-search"
+                        contentBefore={<SearchRegular />}
                         type="search"
                         placeholder="Search scripts"
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                     />
-                    <select value={tag} onChange={(event) => setTag(event.target.value)}>
-                        <option value="">All tags</option>
-                        {tags.map((value) => (
-                            <option key={value} value={value}>
-                                {value}
-                            </option>
-                        ))}
-                    </select>
-                    <label className="gallery-check">
-                        <input type="checkbox" checked={mine} onChange={(event) => setMine(event.target.checked)} />
-                        My submissions
-                    </label>
-                    <span className="gallery-muted">{loading ? "Loading…" : `${items.length} scripts`}</span>
+                    <Dropdown
+                        className="gallery-tag-filter"
+                        value={tag || "All tags"}
+                        selectedOptions={[tag]}
+                        onOptionSelect={(_event: unknown, data: { optionValue?: string }) => setTag(data.optionValue ?? "")}
+                    >
+                        <Option value="">All tags</Option>
+                        {tags.map((value) => <Option key={value} value={value}>{value}</Option>)}
+                    </Dropdown>
+                    <Checkbox label="My submissions" checked={mine} onChange={(event) => setMine(Boolean((event.target as HTMLInputElement).checked))} />
+                    <div className="gallery-count">
+                        {loading ? <Spinner size="tiny" /> : <Badge appearance="outline">{items.length} scripts</Badge>}
+                    </div>
                 </div>
 
                 {error ? <div className="gallery-error">{error}</div> : null}
 
-                <div className="gallery-body">
+                <div className={`gallery-body ${auth.authenticated ? "" : "signed-out"}`}>
+                    {!auth.authenticated ? (
+                        <div className="gallery-signin">
+                            <span className="gallery-empty-icon"><PersonRegular /></span>
+                            <h3>Sign in to explore the gallery</h3>
+                            <p>Browse, load and share community PowerShell scripts from GitHub Discussions.</p>
+                            <Button appearance="primary" icon={<PersonRegular />} onClick={() => void signIn()}>Sign in with GitHub</Button>
+                            <span className="gallery-signin-hint">Or paste a personal access token above.</span>
+                        </div>
+                    ) : null}
                     <aside className="gallery-list" aria-label="Script list">
                         {items.map((item) => (
                             <button
                                 key={item.id}
                                 type="button"
-                                className={`gallery-list-item ${selected?.id === item.id ? "active" : ""}`}
+                                className={`gallery-card ${selected?.id === item.id ? "active" : ""}`}
                                 onClick={() => void openItem(item)}
                             >
-                                <strong>{item.title}</strong>
-                                <span>
-                                    {item.author} · {formatDate(item.createdAt)}
-                                </span>
-                                <span className="gallery-list-meta">
-                                    ▲ {item.upvoteCount} · 💬 {item.commentCount}
-                                    {item.isClosed ? " · closed" : ""}
-                                </span>
+                                <div className="gallery-card-top">
+                                    <span className="gallery-card-title">{item.title}</span>
+                                    {item.isClosed ? <Badge appearance="tint" color="danger">Closed</Badge> : null}
+                                </div>
+                                <div className="gallery-card-meta">
+                                    <Avatar name={item.author} size={20} />
+                                    <span>{item.author}</span>
+                                    <span className="gallery-dot">·</span>
+                                    <span>{formatDate(item.createdAt)}</span>
+                                </div>
+                                <div className="gallery-card-stats">
+                                    <span><ThumbLikeRegular /> {item.upvoteCount}</span>
+                                    <span><CommentRegular /> {item.commentCount}</span>
+                                </div>
                                 {item.tags.length ? (
                                     <span className="gallery-tags">
-                                        {item.tags.map((value) => (
-                                            <span key={value} className="gallery-tag">
-                                                {value}
-                                            </span>
-                                        ))}
+                                        {item.tags.map((value) => <span key={value} className="gallery-tag">{value}</span>)}
                                     </span>
                                 ) : null}
                             </button>
                         ))}
-                        {!loading && items.length === 0 ? <p className="gallery-muted">No scripts found.</p> : null}
+                        {!loading && items.length === 0 ? (
+                            <div className="gallery-list-empty">
+                                <SearchRegular />
+                                <strong>No scripts found</strong>
+                                <span>Try a different search or tag.</span>
+                            </div>
+                        ) : null}
                     </aside>
 
                     <section className="gallery-detail" aria-label="Script detail">
                         {!selected ? (
-                            <p className="gallery-muted">Select a script to read it, load it into the editor, or comment.</p>
+                            <div className="gallery-empty">
+                                <span className="gallery-empty-icon"><AppsRegular /></span>
+                                <h3>Pick a script</h3>
+                                <p>Select a community script to read it, load it into the editor or join the discussion.</p>
+                            </div>
                         ) : detailBusy ? (
-                            <p className="gallery-muted">Loading…</p>
+                            <div className="gallery-empty"><Spinner label="Loading script" /></div>
                         ) : (
                             <>
-                                <div className="gallery-detail-title">
-                                    <div>
+                                <div className="gallery-detail-head">
+                                    <div className="gallery-detail-copy">
+                                        <span className="gallery-eyebrow">Script #{selected.number}</span>
                                         <h3>{selected.title}</h3>
-                                        <p className="gallery-muted">
-                                            By {selected.author} · updated {formatDate(selected.updatedAt)}
-                                            {selected.isClosed ? " · closed" : ""}
-                                        </p>
+                                        <div className="gallery-detail-meta">
+                                            <Avatar name={selected.author} size={24} />
+                                            <span>{selected.author}</span>
+                                            <span className="gallery-dot">·</span>
+                                            <span>updated {formatDate(selected.updatedAt)}</span>
+                                            {selected.isClosed ? <Badge appearance="tint" color="danger">Closed</Badge> : null}
+                                        </div>
                                     </div>
                                     <div className="gallery-detail-actions">
-                                        <Button appearance="primary" size="small" icon={<PlayRegular />} onClick={() => onLoadScript(script, selected.title)} disabled={!script}>
+                                        <Button appearance="primary" icon={<PlayRegular />} onClick={() => onLoadScript(script, selected.title)} disabled={!script}>
                                             Load to editor
                                         </Button>
-                                        <Button appearance="subtle" size="small" icon={<EditRegular />} onClick={() => startEdit(selected)}>
-                                            Edit
-                                        </Button>
-                                        <Button appearance="subtle" size="small" icon={<ThumbLikeRegular />} onClick={() => void react("UPVOTE")}>
-                                            {selected.upvoteCount}
-                                        </Button>
-                                        <Button appearance="subtle" size="small" icon={<ThumbDislikeRegular />} onClick={() => void react("THUMBS_DOWN")}>
-                                            {selected.thumbsDownCount}
-                                        </Button>
+                                        <Button appearance="subtle" icon={<EditRegular />} onClick={() => startEdit(selected)}>Edit</Button>
+                                        <Tooltip content="Upvote" relationship="label">
+                                            <Button appearance="subtle" icon={<ThumbLikeRegular />} onClick={() => void react("UPVOTE")}>{selected.upvoteCount}</Button>
+                                        </Tooltip>
+                                        <Tooltip content="Thumbs down" relationship="label">
+                                            <Button appearance="subtle" icon={<ThumbDislikeRegular />} onClick={() => void react("THUMBS_DOWN")}>{selected.thumbsDownCount}</Button>
+                                        </Tooltip>
                                         {!selected.isClosed ? (
-                                            <Button appearance="subtle" size="small" icon={<DismissRegular />} onClick={() => void closeDiscussion()}>
-                                                Close
-                                            </Button>
+                                            <Button appearance="subtle" icon={<DismissRegular />} onClick={() => void closeDiscussion()}>Close</Button>
                                         ) : null}
                                     </div>
                                 </div>
 
+                                <Divider />
                                 <p className="gallery-description">{extractDescription(selected.body)}</p>
-                                <pre className="gallery-script">{script || selected.body}</pre>
 
+                                <div className="gallery-code-card">
+                                    <div className="gallery-code-head">
+                                        <span><AppsRegular /> PowerShell</span>
+                                        <Button
+                                            appearance="subtle"
+                                            size="small"
+                                            icon={copied ? <CheckmarkRegular /> : <CopyRegular />}
+                                            onClick={async () => {
+                                                await navigator.clipboard.writeText(script || selected.body);
+                                                setCopied(true);
+                                                window.setTimeout(() => setCopied(false), 1500);
+                                            }}
+                                        >
+                                            {copied ? "Copied" : "Copy"}
+                                        </Button>
+                                    </div>
+                                    <pre className="gallery-script">{script || selected.body}</pre>
+                                </div>
+
+                                <div className="gallery-comments-head">
+                                    <h4>Comments</h4>
+                                    <Badge appearance="outline">{selected.commentCount}</Badge>
+                                </div>
+                                <CommentTree comments={selected.comments ?? []} />
                                 <div className="gallery-comment-box">
-                                    <textarea
+                                    <Textarea
                                         rows={3}
-                                        placeholder="Add a comment"
+                                        placeholder={auth.authenticated ? "Add a comment" : "Sign in to comment"}
                                         value={comment}
                                         onChange={(event) => setComment(event.target.value)}
                                         disabled={!auth.authenticated}
                                     />
-                                    <Button appearance="primary" size="small" onClick={() => void addComment()} disabled={!auth.authenticated || !comment.trim()}>
-                                        Comment
+                                    <Button appearance="primary" onClick={() => void addComment()} disabled={!auth.authenticated || !comment.trim()}>
+                                        Post comment
                                     </Button>
                                 </div>
-                                <CommentTree comments={selected.comments ?? []} />
                             </>
                         )}
                     </section>
@@ -428,35 +483,29 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                 {editor ? (
                     <div className="gallery-editor">
                         <div className="gallery-editor-card">
-                            <h3>{editor.id ? "Edit script" : "Share a script"}</h3>
+                            <div className="gallery-editor-head">
+                                <div>
+                                    <span className="gallery-eyebrow">{editor.id ? "Edit" : "Share"}</span>
+                                    <h3>{editor.id ? "Edit script" : "Share a script"}</h3>
+                                </div>
+                                <Button appearance="subtle" icon={<DismissRegular />} onClick={() => setEditor(null)} aria-label="Close editor" />
+                            </div>
+                            <label>Title<Input value={editor.title} onChange={(event) => setEditor({ ...editor, title: event.target.value })} /></label>
+                            <label>Description<Textarea rows={3} value={editor.description} onChange={(event) => setEditor({ ...editor, description: event.target.value })} /></label>
+                            <label>Script<Textarea className="gallery-editor-script" rows={12} value={editor.script} onChange={(event) => setEditor({ ...editor, script: event.target.value })} /></label>
                             <label>
-                                Title
-                                <input value={editor.title} onChange={(event) => setEditor({ ...editor, title: event.target.value })} />
-                            </label>
-                            <label>
-                                Description
-                                <textarea rows={3} value={editor.description} onChange={(event) => setEditor({ ...editor, description: event.target.value })} />
-                            </label>
-                            <label>
-                                Script
-                                <textarea rows={12} value={editor.script} onChange={(event) => setEditor({ ...editor, script: event.target.value })} />
-                            </label>
-                            <label>
-                                Tags (comma separated)
-                                <input
+                                Tags
+                                <Input
+                                    placeholder="Comma separated"
                                     value={editor.tags.join(", ")}
-                                    onChange={(event) =>
-                                        setEditor({ ...editor, tags: event.target.value.split(",").map((value) => value.trim()).filter(Boolean) })
-                                    }
+                                    onChange={(event) => setEditor({ ...editor, tags: event.target.value.split(",").map((value: string) => value.trim()).filter(Boolean) })}
                                 />
                             </label>
                             <div className="gallery-editor-actions">
                                 <Button appearance="primary" onClick={() => void saveEditor()} disabled={!editor.title.trim() || !editor.script.trim()}>
                                     Save to gallery
                                 </Button>
-                                <Button appearance="subtle" onClick={() => setEditor(null)}>
-                                    Cancel
-                                </Button>
+                                <Button appearance="subtle" onClick={() => setEditor(null)}>Cancel</Button>
                             </div>
                         </div>
                     </div>
