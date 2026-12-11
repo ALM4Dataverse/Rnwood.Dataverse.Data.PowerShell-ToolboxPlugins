@@ -270,6 +270,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
                 connectionUrl = _connectionUrl,
                 connectionName = _connectionName,
                 connection = ReadConnectionStatus(),
+                tokenProvided = !String.IsNullOrEmpty(_accessToken),
                 workspaceDirectory = _paths.WorkspaceDirectory,
                 handshakePath = _paths.HandshakePath,
                 completion = new

@@ -301,7 +301,7 @@ export default function App() {
     }, [activeTerminal, addTerminal, waitForTerminal]);
 
     useEffect(() => {
-        if (!connection || connection.name === "Smoke Environment" || connection.state === "connected" || connection.state === "connecting") {
+        if (!connection || status?.tokenProvided || connection.name === "Smoke Environment" || connection.state === "connected" || connection.state === "connecting") {
             return;
         }
         if (!activeTerminal || !readyTerminals.has(activeTerminal)) {
@@ -313,7 +313,7 @@ export default function App() {
         }
         autoConnectRef.current = key;
         void connect();
-    }, [activeTerminal, connect, connection, readyTerminals]);
+    }, [activeTerminal, connect, connection, readyTerminals, status?.tokenProvided]);
 
     const runScript = useCallback(async () => {
         if (!activeScriptTab || !activeScriptTab.content.trim()) {

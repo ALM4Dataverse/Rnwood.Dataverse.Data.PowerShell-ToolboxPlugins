@@ -25,6 +25,7 @@ export interface WorkspaceStatus {
     connectionUrl: string;
     connectionName: string;
     connection: ConnectionStatus | null;
+    tokenProvided?: boolean;
     workspaceDirectory: string;
     handshakePath: string;
     completion: {
