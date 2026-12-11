@@ -578,7 +578,16 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                         </div>
 
                         {signInStatus === "error" ? (
-                            <Button appearance="secondary" onClick={() => void signIn()}>Try again</Button>
+                            <>
+                                <Button appearance="secondary" onClick={() => void signIn()}>Try again</Button>
+                                <p className="gallery-auth-hint">
+                                    If GitHub keeps returning an error, create a token at{" "}
+                                    <a href="https://github.com/settings/tokens" onClick={(event) => { event.preventDefault(); openExternal("https://github.com/settings/tokens"); }}>
+                                        github.com/settings/tokens
+                                    </a>{" "}
+                                    and paste it below.
+                                </p>
+                            </>
                         ) : null}
 
                         <Divider>or use a personal access token</Divider>

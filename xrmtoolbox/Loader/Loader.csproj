@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="logo.png" />
+    <EmbeddedResource Include="module.png" />
   </ItemGroup>
 
   <ItemGroup>

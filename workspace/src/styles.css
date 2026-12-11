@@ -1769,3 +1769,14 @@ kbd {
     gap: 8px;
     padding-top: 4px;
 }
+
+.gallery-auth-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.gallery-auth-hint a {
+    color: var(--accent, #0f6cbd);
+}

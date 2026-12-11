@@ -10,9 +10,6 @@ import {
     PlayRegular,
     PlugConnectedRegular,
     SaveRegular,
-    StopRegular,
-    WeatherMoonRegular,
-    WeatherSunnyRegular,
 } from "@fluentui/react-icons";
 import { api, notifyParent, type ConnectionStatus, type HelpCommand, type HelpDetail, type ScriptTab, type WorkspaceStatus } from "./api";
 import { EditorPane } from "./components/EditorPane";
@@ -472,27 +469,9 @@ export default function App() {
                     >
                         {connected ? "Reconnect" : "Connect"}
                     </Button>
-                    <Tooltip content="Script gallery" relationship="label">
-                        <Button appearance="subtle" size="small" icon={<AppsRegular />} onClick={() => setGalleryOpen(true)} aria-label="Script gallery" />
-                    </Tooltip>
-                    <Tooltip content={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} relationship="label">
-                        <Button
-                            appearance="subtle"
-                            size="small"
-                            icon={theme === "dark" ? <WeatherSunnyRegular /> : <WeatherMoonRegular />}
-                            onClick={() => notifyParent({ type: "toggle-theme" })}
-                            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-                        />
-                    </Tooltip>
-                    <Tooltip content="Stop workspace" relationship="label">
-                        <Button
-                            appearance="subtle"
-                            size="small"
-                            icon={<StopRegular />}
-                            onClick={() => notifyParent({ type: "stop-workspace" })}
-                            aria-label="Stop workspace"
-                        />
-                    </Tooltip>
+                    <Button appearance="subtle" size="small" icon={<AppsRegular />} onClick={() => setGalleryOpen(true)}>
+                        Script gallery
+                    </Button>
                 </div>
             </header>
 

@@ -35,22 +35,6 @@ function describeWorkerError(error: unknown): string {
     return raw || "The PowerShell workspace worker failed to start.";
 }
 
-function SunIcon() {
-    return (
-        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
-            <circle cx="10" cy="10" r="3.5" fill="currentColor" />
-            <path d="M10 1v2M10 17v2M1 10h2M17 10h2M3.6 3.6l1.4 1.4M15 15l1.4 1.4M16.4 3.6L15 5M5 15l-1.4 1.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-    );
-}
-
-function MoonIcon() {
-    return (
-        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
-            <path d="M16.5 12.5A7 7 0 0 1 7.5 3.5 7 7 0 1 0 16.5 12.5z" fill="currentColor" />
-        </svg>
-    );
-}
 
 function RefreshIcon() {
     return (
@@ -61,13 +45,9 @@ function RefreshIcon() {
 }
 
 function AppHeader({
-    theme,
-    onToggleTheme,
     right,
     compact,
 }: {
-    theme: Theme;
-    onToggleTheme: () => void;
     right?: React.ReactNode;
     compact?: boolean;
 }) {
@@ -79,9 +59,6 @@ function AppHeader({
             </div>
             <div className="header-actions">
                 {right}
-                <button type="button" className="icon-button" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
-                    {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-                </button>
             </div>
         </header>
     );
@@ -304,7 +281,7 @@ export default function App() {
     if (phase === "prepare") {
         return (
             <div className="app-shell">
-                <AppHeader theme={theme} onToggleTheme={toggleTheme} />
+                <AppHeader />
                 <main className="app-main">
                     <div className="view">
                         <div className="prepare-grid">
@@ -452,7 +429,7 @@ export default function App() {
     if (phase === "starting") {
         return (
             <div className="app-shell">
-                <AppHeader theme={theme} onToggleTheme={toggleTheme} />
+                <AppHeader />
                 <main className="app-main">
                     <div className="starting-view">
                         <section className="starting-card">
@@ -480,7 +457,7 @@ export default function App() {
     if (phase === "error") {
         return (
             <div className="app-shell">
-                <AppHeader theme={theme} onToggleTheme={toggleTheme} />
+                <AppHeader />
                 <main className="app-main">
                     <div className="view error-view">
                         <section className="error-hero">

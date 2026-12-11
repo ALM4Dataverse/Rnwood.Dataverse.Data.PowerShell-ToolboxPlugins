@@ -251,6 +251,11 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
                 Console.Error.WriteLine($"Gallery auth poll: signed in as {_currentUsername}");
                 return (true, $"Successfully authenticated as {_currentUsername}", false);
             }
+            catch (ApiException apiEx) when ((int)apiEx.StatusCode >= 500)
+            {
+                Console.Error.WriteLine($"Gallery auth poll HTTP {(int)apiEx.StatusCode}");
+                return (false, "GitHub returned a temporary server error. Retrying...", true);
+            }
             catch (ApiException apiEx) when (apiEx.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {
                 // Parse the error from the API response
@@ -285,9 +290,16 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"Gallery auth poll failed: {ex}");
+                var message = ex.Message ?? "";
+                if (message.IndexOf("<html", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    message.IndexOf("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    message = "GitHub returned an unexpected server response.";
+                }
+
                 // Keep the device flow alive so the UI can display the failure and retry the
                 // poll instead of silently waiting forever.
-                return (false, $"Authentication failed: {ex.Message}", true);
+                return (false, $"Authentication failed: {message}", true);
             }
             finally
             {

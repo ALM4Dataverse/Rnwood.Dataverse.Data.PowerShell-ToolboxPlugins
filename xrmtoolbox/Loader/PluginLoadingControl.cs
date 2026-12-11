@@ -18,6 +18,9 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader
         private Label statusLabel;
         private PluginControlBase realControl;
         private PictureBox pictureBox1;
+        private Label titleLabel;
+        private Label subtitleLabel;
+        private Label hintLabel;
         private string pluginSubdir;
 
         public PluginLoadingControl()
@@ -34,67 +37,87 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader
 
         private void InitializeComponent()
         {
-            this.mainPanel = new System.Windows.Forms.Panel();
-            this.pictureBox1 = new System.Windows.Forms.PictureBox();
-            this.statusLabel = new System.Windows.Forms.Label();
-            this.progressBar = new System.Windows.Forms.ProgressBar();
-            this.mainPanel.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.pictureBox1)).BeginInit();
-            this.SuspendLayout();
-            // 
-            // mainPanel
-            // 
+            this.mainPanel = new System.Windows.Forms.Panel
+            {
+                Dock = System.Windows.Forms.DockStyle.Fill,
+                BackColor = System.Drawing.Color.FromArgb(250, 249, 248)
+            };
+            this.pictureBox1 = new System.Windows.Forms.PictureBox
+            {
+                Image = Image.FromStream(Assembly.GetExecutingAssembly().GetManifestResourceStream("Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader.module.png")),
+                Size = new System.Drawing.Size(72, 72),
+                SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom,
+                BackColor = System.Drawing.Color.Transparent
+            };
+            this.titleLabel = new System.Windows.Forms.Label
+            {
+                AutoSize = true,
+                Font = new System.Drawing.Font("Segoe UI Semibold", 14F),
+                ForeColor = System.Drawing.Color.FromArgb(36, 36, 36),
+                BackColor = System.Drawing.Color.Transparent,
+                Text = "Dataverse PowerShell Scripting Workspace"
+            };
+            this.subtitleLabel = new System.Windows.Forms.Label
+            {
+                AutoSize = true,
+                Font = new System.Drawing.Font("Segoe UI", 9F),
+                ForeColor = System.Drawing.Color.FromArgb(96, 94, 92),
+                BackColor = System.Drawing.Color.Transparent,
+                Text = "Rnwood.Dataverse.Data.PowerShell"
+            };
+            this.statusLabel = new System.Windows.Forms.Label
+            {
+                AutoSize = true,
+                Font = new System.Drawing.Font("Segoe UI", 9F),
+                ForeColor = System.Drawing.Color.FromArgb(15, 108, 189),
+                BackColor = System.Drawing.Color.Transparent,
+                Text = "Preparing PowerShell 7 and the module..."
+            };
+            this.hintLabel = new System.Windows.Forms.Label
+            {
+                AutoSize = true,
+                Font = new System.Drawing.Font("Segoe UI", 8.25F),
+                ForeColor = System.Drawing.Color.FromArgb(120, 120, 120),
+                BackColor = System.Drawing.Color.Transparent,
+                Text = "The first launch extracts the workspace and may take a moment."
+            };
+            this.progressBar = new System.Windows.Forms.ProgressBar
+            {
+                Size = new System.Drawing.Size(320, 4),
+                Style = System.Windows.Forms.ProgressBarStyle.Marquee,
+                MarqueeAnimationSpeed = 30
+            };
+
             this.mainPanel.Controls.Add(this.pictureBox1);
+            this.mainPanel.Controls.Add(this.titleLabel);
+            this.mainPanel.Controls.Add(this.subtitleLabel);
             this.mainPanel.Controls.Add(this.statusLabel);
             this.mainPanel.Controls.Add(this.progressBar);
-            this.mainPanel.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.mainPanel.Location = new System.Drawing.Point(0, 0);
-            this.mainPanel.Name = "mainPanel";
-            this.mainPanel.Size = new System.Drawing.Size(428, 198);
-            this.mainPanel.TabIndex = 0;
-            // 
-            // pictureBox1
-            // 
-            this.pictureBox1.Anchor = System.Windows.Forms.AnchorStyles.None;
-            this.pictureBox1.Image = Image.FromStream(Assembly.GetExecutingAssembly().GetManifestResourceStream("Rnwood.Dataverse.Data.PowerShell.XrmToolboxPluginLoader.logo.png"));
-            this.pictureBox1.Location = new System.Drawing.Point(12, 5);
-            this.pictureBox1.Name = "pictureBox1";
-            this.pictureBox1.Size = new System.Drawing.Size(397, 103);
-            this.pictureBox1.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
-            this.pictureBox1.TabIndex = 2;
-            this.pictureBox1.TabStop = false;
-            // 
-            // statusLabel
-            // 
-            this.statusLabel.Anchor = System.Windows.Forms.AnchorStyles.None;
-            this.statusLabel.AutoSize = true;
-            this.statusLabel.Location = new System.Drawing.Point(12, 122);
-            this.statusLabel.Name = "statusLabel";
-            this.statusLabel.Size = new System.Drawing.Size(212, 13);
-            this.statusLabel.TabIndex = 0;
-            this.statusLabel.Text = "Loading PowerShell Scripting Workspace...";
-            // 
-            // progressBar
-            // 
-            this.progressBar.Anchor = System.Windows.Forms.AnchorStyles.None;
-            this.progressBar.Location = new System.Drawing.Point(12, 152);
-            this.progressBar.Name = "progressBar";
-            this.progressBar.Size = new System.Drawing.Size(400, 22);
-            this.progressBar.Style = System.Windows.Forms.ProgressBarStyle.Marquee;
-            this.progressBar.TabIndex = 1;
-            // 
-            // PluginLoadingControl
-            // 
+            this.mainPanel.Controls.Add(this.hintLabel);
+            this.mainPanel.Resize += (_, __) => CenterContent();
             this.Controls.Add(this.mainPanel);
             this.Name = "PluginLoadingControl";
-            this.Size = new System.Drawing.Size(428, 198);
-            this.mainPanel.ResumeLayout(false);
-            this.mainPanel.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.pictureBox1)).EndInit();
-            this.ResumeLayout(false);
-
+            this.Size = new System.Drawing.Size(720, 420);
+            CenterContent();
         }
 
+        private void CenterContent()
+        {
+            int width = Math.Max(320, mainPanel.ClientSize.Width);
+            int y = Math.Max(24, (mainPanel.ClientSize.Height - 220) / 2);
+
+            pictureBox1.SetBounds((width - 72) / 2, y, 72, 72);
+            y += 84;
+            titleLabel.Location = new Point(Math.Max(12, (width - titleLabel.PreferredWidth) / 2), y);
+            y += titleLabel.PreferredHeight + 4;
+            subtitleLabel.Location = new Point(Math.Max(12, (width - subtitleLabel.PreferredWidth) / 2), y);
+            y += subtitleLabel.PreferredHeight + 20;
+            statusLabel.Location = new Point(Math.Max(12, (width - statusLabel.PreferredWidth) / 2), y);
+            y += statusLabel.PreferredHeight + 10;
+            progressBar.SetBounds((width - 320) / 2, y, 320, 4);
+            y += 16;
+            hintLabel.Location = new Point(Math.Max(12, (width - hintLabel.PreferredWidth) / 2), y);
+        }
         private void StartLoading()
         {
             Task.Run(() =>
