@@ -641,13 +641,28 @@ export default function App() {
                                                 return next;
                                             })
                                         }
-                                        onExit={(id) =>
+                                        onExit={(id) => {
                                             setReadyTerminals((current) => {
                                                 const next = new Set(current);
                                                 next.delete(id);
                                                 return next;
-                                            })
-                                        }
+                                            });
+                                            setTerminals((current) => {
+                                                const remaining = current.filter((candidate) => candidate.id !== id);
+                                                if (remaining.length > 0) {
+                                                    if (activeTerminal === id) {
+                                                        setActiveTerminal(remaining[0].id);
+                                                    }
+                                                    return remaining;
+                                                }
+                                                const replacement = {
+                                                    id: newId(),
+                                                    title: `PowerShell ${terminalCounter.current++}`,
+                                                };
+                                                setActiveTerminal(replacement.id);
+                                                return [replacement];
+                                            });
+                                        }}
                                     />
                                 </div>
                             ))}
