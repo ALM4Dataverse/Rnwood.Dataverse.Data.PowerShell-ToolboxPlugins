@@ -42,16 +42,6 @@ function describeWorkerError(error: unknown): string {
     return raw || "The PowerShell workspace worker failed to start.";
 }
 
-function BrandIcon({ className }: { className?: string }) {
-    return (
-        <svg className={className} viewBox="0 0 64 64" aria-hidden="true">
-            <rect width="64" height="64" rx="14" fill="currentColor" opacity="0.14" />
-            <path d="M16 20l13 12-13 12" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M34 44h16" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" opacity="0.65" />
-        </svg>
-    );
-}
-
 function SunIcon() {
     return (
         <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
@@ -77,22 +67,6 @@ function RefreshIcon() {
     );
 }
 
-function StopIcon() {
-    return (
-        <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
-            <rect x="5" y="5" width="10" height="10" rx="2" fill="currentColor" />
-        </svg>
-    );
-}
-
-function ExternalIcon() {
-    return (
-        <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
-            <path d="M11 4h5v5M16 4l-7 7M14 12v4H4V6h4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-    );
-}
-
 function AppHeader({
     theme,
     onToggleTheme,
@@ -107,7 +81,7 @@ function AppHeader({
     return (
         <header className={`app-header ${compact ? "compact" : ""}`}>
             <div className="brand">
-                <BrandIcon className="brand-icon" />
+                <img src="./icon/module.svg" className="brand-icon" alt="" />
                 <span className="brand-text">Dataverse PowerShell Scripting Workspace</span>
             </div>
             <div className="header-actions">
@@ -312,7 +286,7 @@ export default function App() {
         return (
             <div className="unsupported-host">
                 <div className="unsupported-card">
-                    <BrandIcon className="unsupported-mark" />
+                    <img src="./icon/module.svg" className="unsupported-mark" alt="" />
                     <p className="eyebrow">Desktop only</p>
                     <h1>Open this tool in Power Platform ToolBox Desktop</h1>
                     <p>
@@ -339,7 +313,7 @@ export default function App() {
                         <div className="prepare-grid">
                             <section className="card main-card">
                                 <p className="eyebrow">PowerShell scripting for Dataverse</p>
-                                <h1>Run the Rnwood.Dataverse.Data.PowerShell module inside ToolBox</h1>
+                                <h1>Script/automate Dataverse actions using Rnwood.Dataverse.Data.PowerShell</h1>
                                 <p className="lead">
                                     A full PowerShell 7 console, a multi-tab script editor with live completion, and the
                                     module help browser — using the Dataverse environment already selected in ToolBox.
@@ -359,7 +333,7 @@ export default function App() {
                                     {connection ? (
                                         <div className="connection-card">
                                             <div className="connection-icon">
-                                                <BrandIcon />
+                                                <img src="./icon/module.svg" alt="" />
                                             </div>
                                             <div className="connection-copy">
                                                 <strong>{connection.name}</strong>
@@ -557,23 +531,6 @@ export default function App() {
 
     return (
         <div className="app-shell workspace-shell">
-            <AppHeader
-                theme={theme}
-                onToggleTheme={toggleTheme}
-                compact
-                right={
-                    <>
-                        <span className={`connection-chip ${connected ? "connected" : ""}`}>
-                            <span className="dot" />
-                            {activeConnectionName}
-                        </span>
-                        <button type="button" className="button subtle small-button" onClick={() => void stopWorkspace("prepare")}>
-                            <StopIcon />
-                            Stop
-                        </button>
-                    </>
-                }
-            />
             <main className="workspace-main">
                 {!iframeReady ? (
                     <div className="wizard-loading">
@@ -598,22 +555,20 @@ export default function App() {
             <footer className="workspace-footer">
                 <div className="footer-actions">
                     <span className={`status-dot ${connected ? "connected" : ""}`} />
-                    <span>{connected ? "Connected" : "Sign in from the workspace"}</span>
+                    <span>
+                        {connected ? `Connected to ${activeConnectionName}` : `Sign in from the workspace · ${activeConnectionName}`}
+                    </span>
                     {remoteState?.completion ? <span className="muted">· Completion {remoteState.completion}</span> : null}
                     {workspacePort ? <span className="muted">· port {workspacePort}</span> : null}
                 </div>
                 <div className="footer-actions">
                     <button
                         type="button"
-                        className="link-button"
-                        onClick={() => {
-                            if (frameUrl) {
-                                void host.openExternal(frameUrl);
-                            }
-                        }}
+                        className="icon-button"
+                        onClick={toggleTheme}
+                        aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
                     >
-                        <ExternalIcon />
-                        Open in browser
+                        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
                     </button>
                     <button type="button" className="link-button danger" onClick={() => void stopWorkspace("prepare")}>
                         Stop workspace

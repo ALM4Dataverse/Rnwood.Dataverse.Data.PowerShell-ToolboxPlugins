@@ -51,7 +51,7 @@ const manifest = {
             version: packageJson.version,
             description: packageJson.description,
             authors: ["ALM4Dataverse"],
-            icon: "icon/workspace.svg",
+            icon: "icon/module.svg",
             minAPI: packageJson.features.minAPI,
             features: packageJson.features,
             cspExceptions: packageJson.cspExceptions,

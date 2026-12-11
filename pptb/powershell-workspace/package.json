@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "type": "module",
   "displayName": "Dataverse PowerShell Scripting Workspace",
-  "description": "Run the Rnwood.Dataverse.Data.PowerShell module in a full PowerShell console and script editor inside Power Platform ToolBox.",
+  "description": "Script/automate Dataverse actions using the Rnwood.Dataverse.Data.PowerShell module in a full PowerShell console and script editor inside Power Platform ToolBox.",
   "main": "index.html",
-  "icon": "icon/workspace.svg",
+  "icon": "icon/module.svg",
   "author": "ALM4Dataverse",
   "keywords": [
     "powerplatform",

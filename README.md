@@ -1,8 +1,8 @@
 # Rnwood.Dataverse.Data.PowerShell ToolBox Plugins
 
-A [Power Platform ToolBox](https://www.powerplatformtoolbox.com/) tool for running the
+Script/automate Dataverse actions using the
 [Rnwood.Dataverse.Data.PowerShell](https://github.com/rnwood/Rnwood.Dataverse.Data.PowerShell)
-module inside ToolBox.
+module inside [Power Platform ToolBox](https://www.powerplatformtoolbox.com/).
 
 The tool is **Dataverse PowerShell Scripting Workspace**. It gives you:
 

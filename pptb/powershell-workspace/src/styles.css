@@ -281,7 +281,8 @@ button:disabled {
     border: 1px solid var(--border);
 }
 
-.connection-icon svg {
+.connection-icon svg,
+.connection-icon img {
     width: 26px;
     height: 26px;
 }

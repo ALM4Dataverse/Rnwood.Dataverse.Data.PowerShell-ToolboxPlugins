@@ -752,6 +752,7 @@ kbd {
 
 @media (max-width: 900px) {
     .workspace-header {
+        flex: 0 0 auto;
         height: auto;
         min-height: 52px;
         flex-wrap: wrap;

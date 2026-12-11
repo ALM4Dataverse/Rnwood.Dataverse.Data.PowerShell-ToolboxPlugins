@@ -1,6 +1,7 @@
 # Dataverse PowerShell Scripting Workspace
 
-Run [Rnwood.Dataverse.Data.PowerShell](https://github.com/rnwood/Rnwood.Dataverse.Data.PowerShell)
+Script/automate Dataverse actions using
+[Rnwood.Dataverse.Data.PowerShell](https://github.com/rnwood/Rnwood.Dataverse.Data.PowerShell)
 inside [Power Platform ToolBox](https://www.powerplatformtoolbox.com/).
 
 The workspace opens a full PowerShell 7 console, a multi-tab Monaco script editor with live module

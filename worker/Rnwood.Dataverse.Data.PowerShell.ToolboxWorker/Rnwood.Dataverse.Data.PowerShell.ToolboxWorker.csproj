@@ -12,7 +12,7 @@
     <PackageId>Rnwood.Dataverse.Data.PowerShell.ToolboxWorker</PackageId>
     <Version>0.1.0</Version>
     <Authors>Rob Wood and project contributors</Authors>
-    <Description>Dataverse PowerShell Scripting Workspace worker for Power Platform ToolBox. Hosts the Rnwood.Dataverse.Data.PowerShell module and proxies Dataverse calls through the ToolBox Web API.</Description>
+    <Description>Script/automate Dataverse actions using the Rnwood.Dataverse.Data.PowerShell module in the Dataverse PowerShell Scripting Workspace worker for Power Platform ToolBox.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins</RepositoryUrl>

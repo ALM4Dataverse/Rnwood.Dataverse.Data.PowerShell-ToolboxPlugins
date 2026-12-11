@@ -394,7 +394,7 @@ export default function App() {
         <div className="workspace-shell">
             <header className="workspace-header">
                 <div className="workspace-brand">
-                    <img src="./icon/workspace.svg" alt="" className="workspace-brand-icon" />
+                    <img src="./icon/module.svg" alt="" className="workspace-brand-icon" />
                     <div>
                         <div className="workspace-brand-title">Dataverse PowerShell Scripting Workspace</div>
                         <div className="workspace-brand-subtitle">Rnwood.Dataverse.Data.PowerShell</div>
