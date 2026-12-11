@@ -19,3 +19,5 @@ tests/**/screenshots/
 /xrmtb-*.png
 
 /xrmtoolbox/PluginWorker/
+
+/gallery-*.png
