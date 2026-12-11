@@ -292,6 +292,28 @@ const workspaceDiagnostics = await app.evaluate(async ({ webContents }, { id, ur
 }, { id: viewId, url: iframeSrc });
 console.log("workspace diagnostics:", workspaceDiagnostics);
 
+if (process.env.PPTB_GALLERY_TOKEN) {
+    const authResult = await app.evaluate(async ({ webContents }, { id, url, token }) => {
+        const galleryToken = token;
+        const view = webContents.fromId(id);
+        const frames = view.mainFrame.framesInSubtree ?? view.mainFrame.frames ?? [];
+        const frame = frames.find((candidate) => candidate.url === url);
+        if (!frame) return null;
+        return await frame.executeJavaScript(`(async () => {
+            const response = await fetch("/api/gallery/auth/token", {
+                method: "POST",
+                headers: {
+                    "X-Workspace-Token": new URLSearchParams(location.search).get("token") || "",
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ token: ${JSON.stringify(galleryToken)} }),
+            });
+            return { status: response.status, body: await response.text() };
+        })()`);
+    }, { id: viewId, url: iframeSrc, token: process.env.PPTB_GALLERY_TOKEN });
+    console.log("gallery auth:", authResult);
+}
+
 const galleryOpened = await app.evaluate(async ({ webContents }, { id, url }) => {
     const view = webContents.fromId(id);
     const frames = view.mainFrame.framesInSubtree ?? view.mainFrame.frames ?? [];
@@ -306,6 +328,14 @@ const galleryOpened = await app.evaluate(async ({ webContents }, { id, url }) =>
     })()`);
 }, { id: viewId, url: iframeSrc });
 console.log("gallery:", galleryOpened);
+
+await app.evaluate(async ({ webContents }, { id, url }) => {
+    const view = webContents.fromId(id);
+    const frames = view.mainFrame.framesInSubtree ?? view.mainFrame.frames ?? [];
+    const frame = frames.find((candidate) => candidate.url === url);
+    if (!frame) return;
+    await frame.executeJavaScript(`document.querySelector('[aria-label="Close gallery"]')?.click()`);
+}, { id: viewId, url: iframeSrc });
 
 const marker = path.join(os.tmpdir(), `pptb-ui-run-${Date.now()}.txt`);
 const runScript = `[System.IO.File]::WriteAllText('${marker.replace(/'/g, "''")}', 'ui-e2e-ok')`;

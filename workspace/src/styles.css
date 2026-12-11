@@ -146,12 +146,12 @@ kbd {
 }
 
 .workspace-header {
-    flex: 0 0 52px;
+    flex: 0 0 46px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    padding: 0 14px;
+    gap: 10px;
+    padding: 0 10px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
 }
@@ -159,23 +159,27 @@ kbd {
 .workspace-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
+    flex: 1 1 auto;
 }
 
 .workspace-brand > div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
     min-width: 0;
 }
 
 .workspace-brand-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 7px;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
 }
 
 .workspace-brand-title {
     min-width: 0;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -191,8 +195,10 @@ kbd {
 .workspace-header-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     min-width: 0;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
 }
 
 .connection-chip,
@@ -752,16 +758,19 @@ kbd {
 
 @media (max-width: 900px) {
     .workspace-header {
-        flex: 0 0 auto;
-        height: auto;
-        min-height: 52px;
-        flex-wrap: wrap;
-        padding: 6px 12px;
+        flex: 0 0 46px;
+        height: 46px;
+        flex-wrap: nowrap;
+        padding: 0 8px;
+    }
+
+    .workspace-brand-subtitle {
+        display: none;
     }
 
     .workspace-header-actions {
-        width: 100%;
-        overflow-x: auto;
+        width: auto;
+        overflow: visible;
     }
 
     .workspace-body {

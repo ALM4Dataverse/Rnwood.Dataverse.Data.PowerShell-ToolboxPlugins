@@ -1,4 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button, Input } from "@fluentui/react-components";
+import {
+    AddRegular,
+    ArrowClockwiseRegular,
+    DismissRegular,
+    EditRegular,
+    PlayRegular,
+    SignOutRegular,
+    ThumbDislikeRegular,
+    ThumbLikeRegular,
+} from "@fluentui/react-icons";
 import { api, openExternal, type GalleryAuthState, type GalleryComment, type GalleryItem, type GallerySave } from "../api";
 
 interface Props {
@@ -258,24 +269,22 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                         {auth.authenticated ? (
                             <>
                                 <span className="chip ready">{auth.username}</span>
-                                <button type="button" className="button subtle small-button" onClick={() => void signOut()}>
+                                <Button appearance="subtle" size="small" icon={<SignOutRegular />} onClick={() => void signOut()}>
                                     Sign out
-                                </button>
+                                </Button>
                             </>
                         ) : (
-                            <button type="button" className="button primary small-button" onClick={() => void signIn()}>
+                            <Button appearance="primary" size="small" onClick={() => void signIn()}>
                                 Sign in with GitHub
-                            </button>
+                            </Button>
                         )}
-                        <button type="button" className="button subtle small-button" onClick={startCreate}>
+                        <Button appearance="subtle" size="small" icon={<AddRegular />} onClick={startCreate}>
                             New script
-                        </button>
-                        <button type="button" className="button subtle small-button" onClick={() => void refreshList()}>
+                        </Button>
+                        <Button appearance="subtle" size="small" icon={<ArrowClockwiseRegular />} onClick={() => void refreshList()}>
                             Refresh
-                        </button>
-                        <button type="button" className="icon-button" onClick={onClose} aria-label="Close gallery">
-                            ×
-                        </button>
+                        </Button>
+                        <Button appearance="subtle" size="small" icon={<DismissRegular />} onClick={onClose} aria-label="Close gallery" />
                     </div>
                 </header>
 
@@ -288,9 +297,7 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                                 and enter code <code>{device.code}</code>. This panel will refresh automatically.
                             </p>
                         </div>
-                        <button type="button" className="button subtle small-button" onClick={() => setDevice(null)}>
-                            Cancel
-                        </button>
+                        <Button appearance="subtle" size="small" onClick={() => setDevice(null)}>Cancel</Button>
                     </div>
                 ) : null}
 
@@ -302,14 +309,12 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                             value={token}
                             onChange={(event) => setToken(event.target.value)}
                         />
-                        <button type="button" className="button subtle small-button" onClick={() => void signInWithToken()} disabled={!token}>
-                            Use token
-                        </button>
+                        <Button appearance="subtle" size="small" onClick={() => void signInWithToken()} disabled={!token}>Use token</Button>
                     </div>
                 ) : null}
 
                 <div className="gallery-toolbar">
-                    <input
+                    <Input
                         type="search"
                         placeholder="Search scripts"
                         value={search}
@@ -379,22 +384,22 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                                         </p>
                                     </div>
                                     <div className="gallery-detail-actions">
-                                        <button type="button" className="button primary small-button" onClick={() => onLoadScript(script, selected.title)} disabled={!script}>
+                                        <Button appearance="primary" size="small" icon={<PlayRegular />} onClick={() => onLoadScript(script, selected.title)} disabled={!script}>
                                             Load to editor
-                                        </button>
-                                        <button type="button" className="button subtle small-button" onClick={() => startEdit(selected)}>
+                                        </Button>
+                                        <Button appearance="subtle" size="small" icon={<EditRegular />} onClick={() => startEdit(selected)}>
                                             Edit
-                                        </button>
-                                        <button type="button" className="button subtle small-button" onClick={() => void react("UPVOTE")}>
-                                            ▲ {selected.upvoteCount}
-                                        </button>
-                                        <button type="button" className="button subtle small-button" onClick={() => void react("THUMBS_DOWN")}>
-                                            ▼ {selected.thumbsDownCount}
-                                        </button>
+                                        </Button>
+                                        <Button appearance="subtle" size="small" icon={<ThumbLikeRegular />} onClick={() => void react("UPVOTE")}>
+                                            {selected.upvoteCount}
+                                        </Button>
+                                        <Button appearance="subtle" size="small" icon={<ThumbDislikeRegular />} onClick={() => void react("THUMBS_DOWN")}>
+                                            {selected.thumbsDownCount}
+                                        </Button>
                                         {!selected.isClosed ? (
-                                            <button type="button" className="button subtle small-button" onClick={() => void closeDiscussion()}>
+                                            <Button appearance="subtle" size="small" icon={<DismissRegular />} onClick={() => void closeDiscussion()}>
                                                 Close
-                                            </button>
+                                            </Button>
                                         ) : null}
                                     </div>
                                 </div>
@@ -410,9 +415,9 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                                         onChange={(event) => setComment(event.target.value)}
                                         disabled={!auth.authenticated}
                                     />
-                                    <button type="button" className="button primary small-button" onClick={() => void addComment()} disabled={!auth.authenticated || !comment.trim()}>
+                                    <Button appearance="primary" size="small" onClick={() => void addComment()} disabled={!auth.authenticated || !comment.trim()}>
                                         Comment
-                                    </button>
+                                    </Button>
                                 </div>
                                 <CommentTree comments={selected.comments ?? []} />
                             </>
@@ -446,12 +451,12 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                                 />
                             </label>
                             <div className="gallery-editor-actions">
-                                <button type="button" className="button primary" onClick={() => void saveEditor()} disabled={!editor.title.trim() || !editor.script.trim()}>
+                                <Button appearance="primary" onClick={() => void saveEditor()} disabled={!editor.title.trim() || !editor.script.trim()}>
                                     Save to gallery
-                                </button>
-                                <button type="button" className="button subtle" onClick={() => setEditor(null)}>
+                                </Button>
+                                <Button appearance="subtle" onClick={() => setEditor(null)}>
                                     Cancel
-                                </button>
+                                </Button>
                             </div>
                         </div>
                     </div>

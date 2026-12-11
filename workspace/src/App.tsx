@@ -1,4 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Badge, Button, FluentProvider, Tooltip, webDarkTheme, webLightTheme } from "@fluentui/react-components";
+import {
+    AppsRegular,
+    BroomRegular,
+    CheckmarkCircleRegular,
+    CircleRegular,
+    DismissRegular,
+    FolderOpenRegular,
+    PlayRegular,
+    PlugConnectedRegular,
+    SaveRegular,
+    StopRegular,
+    WeatherMoonRegular,
+    WeatherSunnyRegular,
+} from "@fluentui/react-icons";
 import { api, notifyParent, type ConnectionStatus, type HelpCommand, type HelpDetail, type ScriptTab, type WorkspaceStatus } from "./api";
 import { EditorPane } from "./components/EditorPane";
 import { GalleryPane } from "./components/GalleryPane";
@@ -24,31 +39,6 @@ function newId(): string {
 
 function initialScripts(): ScriptTab[] {
     return [{ id: newId(), title: "Untitled-1", content: DEFAULT_SCRIPT }];
-}
-
-function SunIcon() {
-    return (
-        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
-            <circle cx="10" cy="10" r="3.5" fill="currentColor" />
-            <path d="M10 1v2M10 17v2M1 10h2M17 10h2M3.6 3.6l1.4 1.4M15 15l1.4 1.4M16.4 3.6L15 5M5 15l-1.4 1.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-    );
-}
-
-function MoonIcon() {
-    return (
-        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
-            <path d="M16.5 12.5A7 7 0 0 1 7.5 3.5 7 7 0 1 0 16.5 12.5z" fill="currentColor" />
-        </svg>
-    );
-}
-
-function StopIcon() {
-    return (
-        <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
-            <rect x="5" y="5" width="10" height="10" rx="2" fill="currentColor" />
-        </svg>
-    );
 }
 
 export default function App() {
@@ -425,6 +415,7 @@ export default function App() {
     };
 
     return (
+        <FluentProvider theme={theme === "dark" ? webDarkTheme : webLightTheme} style={{ height: "100%" }}>
         <div className="workspace-shell">
             <header className="workspace-header">
                 <div className="workspace-brand">
@@ -436,41 +427,63 @@ export default function App() {
                 </div>
 
                 <div className="workspace-header-actions">
-                    <span className={`connection-chip ${connected ? "connected" : connection?.state === "error" ? "error" : ""}`}>
-                        <span className="dot" />
-                        {connectionLabel}
-                    </span>
-                    <span className={`chip ${completionState === "ready" ? "ready" : completionState === "error" ? "error" : ""}`}>
-                        Completion {completionState}
-                    </span>
-                    <button type="button" className="button primary" onClick={() => void connect()} disabled={connectBusy}>
-                        {connectBusy ? <span className="spinner" /> : null}
-                        {connected ? "Reconnect" : "Connect"}
-                    </button>
-                    <button type="button" className="button subtle small-button" onClick={() => setGalleryOpen(true)}>
-                        Gallery
-                    </button>
-                    <button
-                        type="button"
-                        className="icon-button"
-                        onClick={() => notifyParent({ type: "toggle-theme" })}
-                        aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                    <Tooltip content={connectionLabel} relationship="label">
+                        <Badge
+                            appearance="tint"
+                            size="small"
+                            color={connected ? "success" : connection?.state === "error" ? "danger" : "subtle"}
+                            icon={<PlugConnectedRegular />}
+                        >
+                            {connectionLabel}
+                        </Badge>
+                    </Tooltip>
+                    <Tooltip content={`Completion: ${completionState}`} relationship="label">
+                        <Badge
+                            appearance="tint"
+                            size="small"
+                            color={completionState === "ready" ? "success" : completionState === "error" ? "danger" : "warning"}
+                            icon={completionState === "ready" ? <CheckmarkCircleRegular /> : <CircleRegular />}
+                        >
+                            {completionState}
+                        </Badge>
+                    </Tooltip>
+                    <Button
+                        appearance="primary"
+                        size="small"
+                        icon={<PlugConnectedRegular />}
+                        onClick={() => void connect()}
+                        disabled={connectBusy}
                     >
-                        {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-                    </button>
-                    <button type="button" className="button subtle small-button" onClick={() => notifyParent({ type: "stop-workspace" })}>
-                        <StopIcon />
-                        Stop
-                    </button>
+                        {connected ? "Reconnect" : "Connect"}
+                    </Button>
+                    <Tooltip content="Script gallery" relationship="label">
+                        <Button appearance="subtle" size="small" icon={<AppsRegular />} onClick={() => setGalleryOpen(true)} aria-label="Script gallery" />
+                    </Tooltip>
+                    <Tooltip content={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} relationship="label">
+                        <Button
+                            appearance="subtle"
+                            size="small"
+                            icon={theme === "dark" ? <WeatherSunnyRegular /> : <WeatherMoonRegular />}
+                            onClick={() => notifyParent({ type: "toggle-theme" })}
+                            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                        />
+                    </Tooltip>
+                    <Tooltip content="Stop workspace" relationship="label">
+                        <Button
+                            appearance="subtle"
+                            size="small"
+                            icon={<StopRegular />}
+                            onClick={() => notifyParent({ type: "stop-workspace" })}
+                            aria-label="Stop workspace"
+                        />
+                    </Tooltip>
                 </div>
             </header>
 
             {notice ? (
                 <div className="workspace-notice">
                     <span>{notice}</span>
-                    <button type="button" className="icon-button" aria-label="Dismiss" onClick={() => setNotice(null)}>
-                        ×
-                    </button>
+                    <Button appearance="subtle" size="small" icon={<DismissRegular />} aria-label="Dismiss" onClick={() => setNotice(null)} />
                 </div>
             ) : null}
 
@@ -521,15 +534,15 @@ export default function App() {
                                 </button>
                             </div>
                             <div className="pane-toolbar-actions">
-                                <button type="button" className="button subtle small-button" onClick={openScript}>
+                                <Button appearance="subtle" size="small" icon={<FolderOpenRegular />} onClick={openScript}>
                                     Open
-                                </button>
-                                <button type="button" className="button subtle small-button" onClick={saveScript}>
+                                </Button>
+                                <Button appearance="subtle" size="small" icon={<SaveRegular />} onClick={saveScript}>
                                     Save
-                                </button>
-                                <button type="button" className="button primary small-button" onClick={() => void runScript()}>
+                                </Button>
+                                <Button appearance="primary" size="small" icon={<PlayRegular />} onClick={() => void runScript()}>
                                     Run
-                                </button>
+                                </Button>
                             </div>
                         </div>
                         <EditorPane
@@ -591,9 +604,9 @@ export default function App() {
                                 <span className={`session-state ${activeTerminal && readyTerminals.has(activeTerminal) ? "ready" : ""}`}>
                                     {activeTerminal && readyTerminals.has(activeTerminal) ? "session ready" : "starting session"}
                                 </span>
-                                <button type="button" className="button subtle small-button" onClick={clearTerminal}>
+                                <Button appearance="subtle" size="small" icon={<BroomRegular />} onClick={clearTerminal}>
                                     Clear
-                                </button>
+                                </Button>
                             </div>
                         </div>
                         <div className="terminal-stack">
@@ -647,6 +660,7 @@ export default function App() {
 
             {galleryOpen ? <GalleryPane onClose={() => setGalleryOpen(false)} onLoadScript={loadGalleryScript} /> : null}
         </div>
+        </FluentProvider>
     );
 }
 
