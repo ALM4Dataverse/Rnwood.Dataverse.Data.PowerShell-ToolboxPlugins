@@ -68,7 +68,7 @@ function Write-RnwoodWorkspaceStatus {
 function Connect-DataverseWorkspace {
     <#
     .SYNOPSIS
-        Connects this workspace to the Dataverse environment selected in Power Platform ToolBox.
+        Connects this workspace to the Dataverse environment selected in the host application.
     .DESCRIPTION
         Uses the interactive browser by default. Use -UseWAM to opt in to Web Account
         Manager on Windows. WAM may open behind the host window because the module
@@ -82,7 +82,7 @@ function Connect-DataverseWorkspace {
 
     $url = $ConnectionUrl
     if ([string]::IsNullOrWhiteSpace($url)) {
-        throw 'No Dataverse environment was supplied by Power Platform ToolBox.'
+        throw 'No Dataverse environment was supplied by the host application.'
     }
 
     Write-Host ''
@@ -210,7 +210,7 @@ if (-not [string]::IsNullOrWhiteSpace($ConnectionUrl)) {
     Write-Host "Run Connect-DataverseWorkspace to sign in, or use the Connect button in the workspace." -ForegroundColor Yellow
 }
 else {
-    Write-Host 'No Power Platform ToolBox connection was supplied. Use Get-DataverseConnection to connect.' -ForegroundColor Yellow
+    Write-Host 'No host connection was supplied. Use Get-DataverseConnection to connect.' -ForegroundColor Yellow
 }
 Write-Host ''
 
@@ -230,7 +230,7 @@ try {
             $accessToken = (Get-Content -LiteralPath $accessTokenPath -Raw).Trim()
             Remove-Item -LiteralPath $accessTokenPath -Force -Confirm:$false -ErrorAction SilentlyContinue
             if (-not [string]::IsNullOrWhiteSpace($accessToken)) {
-                Write-Host 'Connecting with the XrmToolBox connection token...' -ForegroundColor Gray
+                Write-Host 'Connecting with the host connection token...' -ForegroundColor Gray
                 # Get-DataverseConnection expects a script block that returns the token.
                 $script:WorkspaceAccessToken = $accessToken
                 $connection = Get-DataverseConnection -Url $ConnectionUrl -AccessToken { $script:WorkspaceAccessToken } -SetAsDefault -ErrorAction Stop

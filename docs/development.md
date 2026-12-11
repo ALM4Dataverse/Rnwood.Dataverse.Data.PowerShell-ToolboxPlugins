@@ -4,7 +4,9 @@
 
 Every user-visible screen must have a current screenshot in `docs/images/screens/` and an entry in
 [`screenshots.md`](./screenshots.md). A pull request that changes a screen must update its screenshot
-in the same pull request. This applies to both the ToolBox tool and the XrmToolBox plugin.
+in the same pull request. This applies to both the ToolBox tool and the XrmToolBox plugin. Capture each
+state, including loading, connected, signed-out/sign-in, empty, error and modal states; do not rely on a
+single happy-path screenshot to document a screen.
 
 ## Requirements
 

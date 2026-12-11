@@ -24,7 +24,7 @@ interface TerminalTab {
 
 const DEFAULT_SCRIPT = `# Welcome to the Dataverse PowerShell Scripting Workspace
 # The Rnwood.Dataverse.Data.PowerShell module is already loaded.
-# Click Connect to sign in to the environment selected in Power Platform ToolBox.
+# The workspace reuses the environment and sign-in selected in the host application.
 # Press Ctrl+Space for completion, and Ctrl+Enter to run this script.
 
 Get-Module -Name Rnwood.Dataverse.Data.PowerShell | Select-Object Name, Version
