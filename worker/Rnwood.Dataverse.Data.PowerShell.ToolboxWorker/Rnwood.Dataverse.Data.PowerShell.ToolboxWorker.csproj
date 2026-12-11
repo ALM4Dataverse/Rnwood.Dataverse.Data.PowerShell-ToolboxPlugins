@@ -33,15 +33,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Populated by scripts/build.ps1 before packing. Pack them once, under the tool's payload
-         folder, rather than in content/ and contentFiles/ as well. -->
+    <!-- Populated by scripts/build.ps1 before packing. They are copied to the tool output and
+         PackAsTool includes that output once under tools/net10.0/any. -->
     <None Include="module\**\*" Condition="Exists('module')"
-          Pack="true"
-          PackagePath="tools/net10.0/any/module/%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="wwwroot\**\*" Condition="Exists('wwwroot')"
-          Pack="true"
-          PackagePath="tools/net10.0/any/wwwroot/%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
