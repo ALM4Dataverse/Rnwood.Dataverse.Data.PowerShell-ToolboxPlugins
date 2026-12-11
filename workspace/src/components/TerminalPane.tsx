@@ -199,7 +199,13 @@ export function TerminalPane({ id, title, token, active, theme, onReady, onExit 
                 const buffer = terminal.buffer.active;
                 const line = buffer.getLine(buffer.cursorY + buffer.baseY)?.translateToString(true) ?? "";
                 const cursor = Math.min(buffer.cursorX, line.length);
-                const prefix = line.slice(0, cursor);
+                // The terminal buffer contains the prompt on the same line. Completion must see
+                // only the typed command, otherwise PowerShell parses the prompt as a command.
+                const promptEnd = line.lastIndexOf(">");
+                const commandStart = promptEnd >= 0 ? promptEnd + 1 : 0;
+                const commandLine = line.slice(commandStart).replace(/^\s+/, "");
+                const commandCursor = Math.max(0, Math.min(cursor - commandStart - (line.slice(commandStart).length - commandLine.length), commandLine.length));
+                const prefix = commandLine.slice(0, commandCursor);
                 const match = /([\w-]*)$/.exec(prefix);
                 const word = match?.[1] ?? "";
                 const screen = host.querySelector(".xterm-screen") as HTMLElement | null;
@@ -212,7 +218,7 @@ export function TerminalPane({ id, title, token, active, theme, onReady, onExit 
                     Math.max(4, hostRect.width - 360),
                 );
                 const top = screenRect.top - hostRect.top + (buffer.cursorY + 1) * cellHeight;
-                void api.complete(line, cursor).then((result) => {
+                void api.complete(commandLine, commandCursor).then((result) => {
                     setCompletion({
                         items: result.items.slice(0, 20),
                         left,
