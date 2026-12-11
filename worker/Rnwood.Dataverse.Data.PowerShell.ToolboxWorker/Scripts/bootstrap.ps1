@@ -228,7 +228,9 @@ try {
             Remove-Item -LiteralPath $accessTokenPath -Force -Confirm:$false -ErrorAction SilentlyContinue
             if (-not [string]::IsNullOrWhiteSpace($accessToken)) {
                 Write-Host 'Connecting with the XrmToolBox connection token...' -ForegroundColor Gray
-                $connection = Get-DataverseConnection -Url $ConnectionUrl -AccessToken $accessToken -SetAsDefault -ErrorAction Stop
+                # Get-DataverseConnection expects a script block that returns the token.
+                $script:WorkspaceAccessToken = $accessToken
+                $connection = Get-DataverseConnection -Url $ConnectionUrl -AccessToken { $script:WorkspaceAccessToken } -SetAsDefault -ErrorAction Stop
                 Write-RnwoodWorkspaceStatus -State 'connected' -Connection $connection
                 Write-Host 'Connected successfully.' -ForegroundColor Green
             }
