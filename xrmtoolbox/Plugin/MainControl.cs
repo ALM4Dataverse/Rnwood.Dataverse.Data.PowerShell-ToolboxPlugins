@@ -52,7 +52,7 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
                     throw new FileNotFoundException("The bundled workspace worker was not found.", workerPath);
                 }
 
-                worker = new WorkerClient(workerPath);
+                worker = new WorkerClient(workerPath, FindForm()?.Handle ?? Handle);
                 var workspaceUrl = await worker.StartAsync(url, service?.ConnectedOrgFriendlyName ?? "XrmToolBox", token);
                 await webView.EnsureCoreWebView2Async();
                 webView.Source = new Uri(workspaceUrl);

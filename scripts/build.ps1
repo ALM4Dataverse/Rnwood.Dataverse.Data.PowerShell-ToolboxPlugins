@@ -1,5 +1,5 @@
 param(
-    [string]$ModuleVersion = "3.5.5",
+    [string]$ModuleVersion = "4.0.0",
     [string]$ModulePath = $env:RNWOOD_MODULE_PATH,
     [switch]$SkipNpm,
     [switch]$SkipModuleDownload

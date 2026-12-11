@@ -20,7 +20,7 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
         private int nextId = 1;
         private bool disposed;
 
-        public WorkerClient(string executablePath)
+        public WorkerClient(string executablePath, IntPtr parentWindowHandle)
         {
             var startInfo = new ProcessStartInfo(executablePath)
             {
@@ -31,6 +31,10 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
                 RedirectStandardError = true,
                 WorkingDirectory = Path.GetDirectoryName(executablePath) ?? ""
             };
+            if (parentWindowHandle != IntPtr.Zero)
+            {
+                startInfo.EnvironmentVariables["RNWOOD_WAM_PARENT_HWND"] = parentWindowHandle.ToInt64().ToString();
+            }
             process = Process.Start(startInfo) ?? throw new InvalidOperationException("The workspace worker did not start.");
             input = new StreamWriter(process.StandardInput.BaseStream, new UTF8Encoding(false)) { AutoFlush = true };
             output = new StreamReader(process.StandardOutput.BaseStream, Encoding.UTF8);
