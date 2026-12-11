@@ -54,6 +54,10 @@ jobs:
         run: |
           node tests/worker-smoke.mjs "worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/bin/Release/net10.0/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker.dll"
 
+      - name: Completion host test
+        shell: pwsh
+        run: node tests/completion-host.mjs
+
       - uses: actions/upload-artifact@v4
         with:
           name: worker-package

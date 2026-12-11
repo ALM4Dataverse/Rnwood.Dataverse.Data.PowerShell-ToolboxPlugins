@@ -118,7 +118,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
     {
         try
         {
-            await _completion.StartAsync(pwsh, completionScript, _paths.ModuleManifest, cancellationToken).ConfigureAwait(false);
+            await _completion.StartAsync(pwsh, completionScript, _paths.ModuleManifest, _connectionUrl, _accessToken, cancellationToken).ConfigureAwait(false);
             Console.Error.WriteLine($"PowerShell completion host ready (module {_completion.ModuleVersion}).");
         }
         catch (OperationCanceledException)
@@ -308,7 +308,14 @@ internal sealed class WorkspaceHost : IAsyncDisposable
                 var result = await _completion.CompleteAsync(body.Script ?? "", body.Cursor, cancellationToken).ConfigureAwait(false);
                 // Keep the items as a JToken. Wrapping a JToken in an anonymous object makes
                 // System.Text.Json serialize its enumerable structure instead of its JSON.
-                await WriteJsonAsync(response, 200, new Newtonsoft.Json.Linq.JObject { ["items"] = result["items"] }).ConfigureAwait(false);
+                // The replacement span is what the UI must replace, so parameter completions
+                // keep their leading '-' instead of producing '--Name'.
+                await WriteJsonAsync(response, 200, new Newtonsoft.Json.Linq.JObject
+                {
+                    ["items"] = result["items"],
+                    ["replacementIndex"] = result["replacementIndex"],
+                    ["replacementLength"] = result["replacementLength"]
+                }).ConfigureAwait(false);
             }
             catch (Exception ex)
             {

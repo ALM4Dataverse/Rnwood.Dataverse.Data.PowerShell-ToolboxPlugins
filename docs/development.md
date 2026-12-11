@@ -26,6 +26,8 @@ single happy-path screenshot to document a screen.
 - `scripts/build-xrmtoolbox.ps1` - XrmToolBox module payload and NuGet pack.
 - `tests/worker-smoke.mjs` - starts the worker over the real JSON-RPC protocol and exercises the
   workspace API, terminal, completion and help.
+- `tests/completion-host.mjs` - runs the PowerShell completion host directly and checks command,
+  parameter and parameter-value completions plus the replacement span the UI must use.
 - `tests/pptb-e2e.mjs` - launches a Power Platform ToolBox developer build, loads the local tool,
   approves the native worker, and verifies the iframe, terminal, completion, help and editor Run.
 

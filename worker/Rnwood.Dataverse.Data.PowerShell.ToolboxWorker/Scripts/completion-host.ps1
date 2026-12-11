@@ -7,6 +7,14 @@ $ProgressPreference = 'SilentlyContinue'
 $WarningPreference = 'SilentlyContinue'
 $InformationPreference = 'SilentlyContinue'
 
+# The host passes the connection details through the child process environment
+# rather than the command line so the access token is not visible in the
+# process list. Take a copy and remove the secret from the environment.
+$connectionUrl = [string]$env:RNDWOOD_WORKSPACE_CONNECTION_URL
+$accessToken = [string]$env:RNDWOOD_WORKSPACE_ACCESS_TOKEN
+Remove-Item Env:\RNDWOOD_WORKSPACE_CONNECTION_URL -ErrorAction SilentlyContinue
+Remove-Item Env:\RNDWOOD_WORKSPACE_ACCESS_TOKEN -ErrorAction SilentlyContinue
+
 try {
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -46,11 +54,28 @@ catch {
     exit 1
 }
 
+# Parameter-value completers in the module (table names, column names, form
+# names, ...) read DefaultConnectionManager.DefaultConnection from this
+# process. Establish the same host connection as the terminal so those
+# completers can query metadata instead of returning nothing.
+$connected = $false
+if (-not [string]::IsNullOrWhiteSpace($connectionUrl) -and -not [string]::IsNullOrWhiteSpace($accessToken)) {
+    try {
+        $script:WorkspaceAccessToken = $accessToken
+        $null = Get-DataverseConnection -Url $connectionUrl -AccessToken { $script:WorkspaceAccessToken } -SetAsDefault -ErrorAction Stop
+        $connected = $true
+    }
+    catch {
+        [Console]::Error.WriteLine("Completion host could not connect: $($_.Exception.Message)")
+    }
+}
+
 Send-Response @{
-    id       = 0
-    ok       = $true
-    type     = 'ready'
-    module   = if ($module) { $module.Version.ToString() } else { '' }
+    id         = 0
+    ok         = $true
+    type       = 'ready'
+    module     = if ($module) { $module.Version.ToString() } else { '' }
+    connected  = $connected
 }
 
 while ($null -ne ($line = [Console]::In.ReadLine())) {
@@ -90,7 +115,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
                         resultType     = $_.ResultType.ToString()
                     }
                 })
-                Send-Response @{ id = $request.id; ok = $true; items = $items }
+                Send-Response @{
+                    id                = $request.id
+                    ok                = $true
+                    replacementIndex  = $completion.ReplacementIndex
+                    replacementLength = $completion.ReplacementLength
+                    items             = $items
+                }
             }
 
             'commands' {

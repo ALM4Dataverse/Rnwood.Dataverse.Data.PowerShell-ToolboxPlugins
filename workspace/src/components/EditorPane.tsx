@@ -86,12 +86,24 @@ export function EditorPane({ tabs, activeId, theme, onChange, onCompletionStatus
                 try {
                     const offset = model.getOffsetAt(position);
                     const result = await api.complete(model.getValue(), offset);
-                    const word = model.getWordUntilPosition(position);
+                    // PowerShell tells us which span of the input the completion
+                    // replaces. That span includes the leading '-' of a parameter
+                    // and any opening quote, which Monaco's default word range does
+                    // not, so use it instead of the word at the cursor.
+                    let startOffset = result.replacementIndex ?? -1;
+                    let endOffset = startOffset + (result.replacementLength ?? 0);
+                    if (typeof result.replacementIndex !== "number" || typeof result.replacementLength !== "number" || startOffset < 0 || endOffset < startOffset) {
+                        const word = model.getWordUntilPosition(position);
+                        startOffset = model.getOffsetAt({ lineNumber: position.lineNumber, column: word.startColumn });
+                        endOffset = model.getOffsetAt({ lineNumber: position.lineNumber, column: word.endColumn });
+                    }
+                    const start = model.getPositionAt(startOffset);
+                    const end = model.getPositionAt(endOffset);
                     const range = {
-                        startLineNumber: position.lineNumber,
-                        endLineNumber: position.lineNumber,
-                        startColumn: word.startColumn,
-                        endColumn: word.endColumn,
+                        startLineNumber: start.lineNumber,
+                        endLineNumber: end.lineNumber,
+                        startColumn: start.column,
+                        endColumn: end.column,
                     };
                     statusRef.current("ready");
                     return {
@@ -99,6 +111,7 @@ export function EditorPane({ tabs, activeId, theme, onChange, onCompletionStatus
                             label: item.listItemText || item.completionText,
                             kind: completionKind(item.resultType),
                             insertText: item.completionText,
+                            filterText: item.completionText,
                             detail: item.resultType,
                             documentation: item.toolTip
                                 ? { value: item.toolTip, isTrusted: false }

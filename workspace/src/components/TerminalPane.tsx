@@ -8,7 +8,7 @@ interface TerminalCompletion {
     items: CompletionItem[];
     left: number;
     top: number;
-    word: string;
+    backspaces: number;
     selected: number;
 }
 
@@ -85,9 +85,9 @@ export function TerminalPane({ id, title, token, active, theme, onReady, onExit 
         if (!socket || socket.readyState !== WebSocket.OPEN) {
             return;
         }
-        const word = completionRef.current?.word ?? "";
+        const backspaces = completionRef.current?.backspaces ?? 0;
         const encoder = new TextEncoder();
-        socket.send(encoder.encode(`${"\x7f".repeat(word.length)}${item.completionText}`));
+        socket.send(encoder.encode(`${"\x7f".repeat(backspaces)}${item.completionText}`));
         setCompletion(null);
     };
 
@@ -216,6 +216,7 @@ export function TerminalPane({ id, title, token, active, theme, onReady, onExit 
                 const prefix = commandLine.slice(0, commandCursor);
                 const match = /([\w-]*)$/.exec(prefix);
                 const word = match?.[1] ?? "";
+                const fallbackBackspaces = Math.min(commandCursor, word.length);
                 const screen = host.querySelector(".xterm-screen") as HTMLElement | null;
                 const hostRect = host.getBoundingClientRect();
                 const screenRect = screen?.getBoundingClientRect() ?? hostRect;
@@ -227,15 +228,21 @@ export function TerminalPane({ id, title, token, active, theme, onReady, onExit 
                 );
                 const top = screenRect.top - hostRect.top + (buffer.cursorY + 1) * cellHeight;
                 void api.complete(commandLine, commandCursor).then((result) => {
+                    // Replace the same span PowerShell would replace, so parameter
+                    // names keep their leading '-' and quoted values keep their quote.
+                    const backspaces =
+                        typeof result.replacementIndex === "number" && result.replacementIndex >= 0 && result.replacementIndex <= commandCursor
+                            ? commandCursor - result.replacementIndex
+                            : fallbackBackspaces;
                     setCompletion({
                         items: result.items.slice(0, 20),
                         left,
                         top,
-                        word,
+                        backspaces,
                         selected: 0,
                     });
                 }).catch(() => {
-                    setCompletion({ items: [], left, top, word, selected: 0 });
+                    setCompletion({ items: [], left, top, backspaces: fallbackBackspaces, selected: 0 });
                 });
                 return;
             }

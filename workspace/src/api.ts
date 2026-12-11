@@ -51,6 +51,12 @@ export interface CompletionItem {
     resultType?: string;
 }
 
+export interface CompletionResult {
+    items: CompletionItem[];
+    replacementIndex?: number;
+    replacementLength?: number;
+}
+
 export interface HelpCommand {
     name: string;
     type: string;
@@ -152,7 +158,7 @@ export const api = {
     token,
     status: () => request<WorkspaceStatus>("/api/status"),
     complete: (script: string, cursor: number) =>
-        request<{ items: CompletionItem[] }>("/api/completion", {
+        request<CompletionResult>("/api/completion", {
             method: "POST",
             body: JSON.stringify({ script, cursor }),
         }),

@@ -19,10 +19,11 @@ internal sealed class CompletionHost : IAsyncDisposable
     public string State { get; private set; } = "stopped";
     public string? Error { get; private set; }
     public string? ModuleVersion { get; private set; }
+    public bool Connected { get; private set; }
 
     public event Action<string>? Diagnostic;
 
-    public async Task StartAsync(string pwshPath, string scriptPath, string modulePath, CancellationToken cancellationToken)
+    public async Task StartAsync(string pwshPath, string scriptPath, string modulePath, string? connectionUrl, string? accessToken, CancellationToken cancellationToken)
     {
         if (_process != null)
             return;
@@ -51,6 +52,12 @@ internal sealed class CompletionHost : IAsyncDisposable
         startInfo.ArgumentList.Add("-ModulePath");
         startInfo.ArgumentList.Add(modulePath);
 
+        if (!String.IsNullOrWhiteSpace(connectionUrl))
+            startInfo.Environment["RNDWOOD_WORKSPACE_CONNECTION_URL"] = connectionUrl;
+
+        if (!String.IsNullOrWhiteSpace(accessToken))
+            startInfo.Environment["RNDWOOD_WORKSPACE_ACCESS_TOKEN"] = accessToken;
+
         _process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
         _process.ErrorDataReceived += (_, args) =>
         {
@@ -74,6 +81,7 @@ internal sealed class CompletionHost : IAsyncDisposable
             {
                 var response = await RequestAsync("ping", null, TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
                 ModuleVersion = response.Value<string>("module");
+                Connected = response.Value<bool?>("connected") == true;
                 State = "ready";
                 return;
             }
