@@ -28,6 +28,8 @@ single happy-path screenshot to document a screen.
   workspace API, terminal, completion and help.
 - `tests/completion-host.mjs` - runs the PowerShell completion host directly and checks command,
   parameter and parameter-value completions plus the replacement span the UI must use.
+- `tests/workspace-completion.mjs` - drives the workspace in a browser and checks terminal and
+  Monaco editor completion for commands, parameters and ValidateSet values.
 - `tests/pptb-e2e.mjs` - launches a Power Platform ToolBox developer build, loads the local tool,
   approves the native worker, and verifies the iframe, terminal, completion, help and editor Run.
 

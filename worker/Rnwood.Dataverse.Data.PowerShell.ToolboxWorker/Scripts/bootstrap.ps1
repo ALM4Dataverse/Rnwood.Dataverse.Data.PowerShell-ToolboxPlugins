@@ -217,6 +217,11 @@ Write-Host ''
 try {
     $null = Import-Module $ModulePath -ErrorAction Stop -WarningAction SilentlyContinue 6>$null
 
+    # The workspace renders its own completion list from the parsed input. PSReadLine's
+    # inline predictions write uncommitted text into the terminal buffer, which the
+    # workspace would read back as if the user had typed it.
+    try { Set-PSReadLineOption -PredictionSource None -ErrorAction Stop } catch { }
+
     # The module's mutation cmdlets use SupportsShouldProcess with ConfirmImpact.Medium.
     # PowerShell's normal default is High, which would not prompt for them.
     $global:ConfirmPreference = 'Medium'

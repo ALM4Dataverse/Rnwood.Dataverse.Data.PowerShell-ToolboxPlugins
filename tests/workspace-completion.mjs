@@ -135,6 +135,56 @@ try {
 
     if (!text.includes("Get-Dataverse")) throw new Error("Completion did not include Dataverse commands.");
     if (text.split("\n").length < 5) throw new Error("Completion did not render a list of suggestions.");
+
+    // Parameter completion must replace the leading '-' as well as the typed
+    // prefix, otherwise applying it produces '--Url'.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+c");
+    await delay(500);
+    await page.keyboard.type("Get-DataverseConnection -U", { delay: 30 });
+    await page.keyboard.press("Control+Space");
+    await page.waitForSelector(".terminal-completion", { timeout: 15000 });
+    await delay(800);
+    const parameterPopup = await page.locator(".terminal-completion").innerText();
+    console.log("parameter popup:", parameterPopup.split("\n").slice(0, 5).join(" | "));
+    if (!parameterPopup.includes("Url")) throw new Error("Parameter completion did not include Url.");
+    await page.keyboard.press("Enter");
+    await delay(800);
+    const afterParameter = await page.locator(".xterm-rows").innerText();
+    console.log("parameter line:", afterParameter.split("\n").filter((row) => row.includes("-Url") || row.includes("--Url")).join(" | "));
+    if (afterParameter.includes("--Url")) throw new Error("Parameter completion produced a double dash.");
+    if (!afterParameter.includes("Get-DataverseConnection -Url")) throw new Error("Parameter completion did not apply -Url.");
+
+    // ValidateSet values complete without a connection.
+    await page.keyboard.press("Control+c");
+    await delay(300);
+    await page.keyboard.type("Get-DataverseView -ViewType ", { delay: 30 });
+    await page.keyboard.press("Control+Space");
+    await page.waitForSelector(".terminal-completion", { timeout: 15000 });
+    await delay(800);
+    const valuePopup = await page.locator(".terminal-completion").innerText();
+    console.log("value popup:", valuePopup.split("\n").slice(0, 5).join(" | "));
+    if (!valuePopup.includes("System") || !valuePopup.includes("Personal")) {
+        throw new Error("ValidateSet value completion did not include System and Personal.");
+    }
+    await page.keyboard.press("Escape");
+
+    // The script editor has the same replacement-span logic through Monaco.
+    await page.locator(".monaco-editor .view-lines").click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Get-DataverseConnection -U", { delay: 20 });
+    await page.keyboard.press("Control+Space");
+    await page.waitForSelector(".suggest-widget.visible", { timeout: 15000 });
+    await delay(800);
+    const editorSuggest = await page.locator(".suggest-widget").innerText();
+    console.log("editor suggestions:", editorSuggest.split("\n").slice(0, 6).join(" | "));
+    if (!editorSuggest.includes("Url")) throw new Error("Editor parameter completion did not include Url.");
+    await page.keyboard.press("Enter");
+    await delay(500);
+    const editorText = await page.locator(".monaco-editor .view-lines").innerText();
+    console.log("editor line:", editorText.replace(/\s+/g, " ").slice(0, 120));
+    if (editorText.includes("--Url")) throw new Error("Editor parameter completion produced a double dash.");
+    if (!editorText.includes("-Url")) throw new Error("Editor parameter completion did not apply -Url.");
 } catch (error) {
     console.error(error);
     process.exitCode = 1;
