@@ -27,9 +27,16 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Install dependencies
-        # npm ci can omit platform-specific optional native bindings when the lockfile was
-        # generated on another OS (npm/cli#4828). npm install resolves the runner's binding.
         run: npm install --no-audit --no-fund
+
+      - name: Install the Linux native binding
+        if: runner.os == 'Linux'
+        shell: bash
+        # npm can omit platform-specific optional bindings when the lockfile was generated on
+        # another OS (npm/cli#4828). Install the binding explicitly for rolldown/vitest.
+        run: |
+          VERSION=$(node -e "const p=require('./package-lock.json').packages; const k=Object.keys(p).find((name) => name.endsWith('node_modules/rolldown')); console.log(p[k].version)")
+          npm install --no-save --package-lock=false "@rolldown/binding-linux-x64-gnu@${VERSION}"
 
       - name: Type-check and test
         run: |
