@@ -1,0 +1,123 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    types: [opened, reopened, synchronize]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install the Linux native binding
+        if: runner.os == 'Linux'
+        shell: bash
+        # npm can omit platform-specific optional bindings when the lockfile was generated on
+        # another OS (npm/cli#4828). Install the binding explicitly for rolldown/vitest.
+        run: |
+          VERSION=$(node -e "const p=require('./package-lock.json').packages; const k=Object.keys(p).find((name) => name.endsWith('node_modules/rolldown')); console.log(p[k].version)")
+          npm install --no-save --package-lock=false "@rolldown/binding-linux-x64-gnu@${VERSION}"
+
+      - name: Type-check and test
+        run: |
+          npm test
+          npm run build
+
+      - name: Build the worker and workspace payload
+        shell: pwsh
+        run: ./scripts/build.ps1 -SkipNpm
+
+      - name: Worker smoke test
+        shell: pwsh
+        run: |
+          node tests/worker-smoke.mjs "worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/bin/Release/net10.0/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker.dll"
+
+      - name: Completion host test
+        shell: pwsh
+        run: node tests/completion-host.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worker-package
+          path: artifacts/worker/*.nupkg
+          if-no-files-found: error
+          retention-days: 7
+
+  xrmtoolbox:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the shared workspace UI
+        run: |
+          npm ci
+          npm run build:workspace
+
+      - name: Build and pack the XrmToolBox plugin
+        shell: pwsh
+        run: |
+          $version = "0.1.0"
+          if ("${{ github.event_name }}" -eq "release") {
+            $version = "${{ github.event.release.tag_name }}" -replace '^v', ''
+          } elseif ("${{ github.ref }}" -like "refs/tags/*") {
+            $version = "${{ github.ref_name }}" -replace '^v', ''
+          }
+          ./scripts/build-xrmtoolbox.ps1 -Version $version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xrmtoolbox-package
+          path: artifacts/xrmtoolbox/*.nupkg
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Log in to NuGet with Trusted Publishing
+        if: github.event_name == 'release'
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: rnwood
+
+      - name: Publish the XrmToolBox package
+        if: github.event_name == 'release'
+        shell: pwsh
+        run: |
+          Get-ChildItem artifacts/xrmtoolbox/*.nupkg | ForEach-Object {
+            dotnet nuget push $_.FullName -k ${{ steps.nuget-login.outputs.NUGET_API_KEY }} -s https://api.nuget.org/v3/index.json --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { throw "NuGet publish failed for $($_.Name)" }
+          }

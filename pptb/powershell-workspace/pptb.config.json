@@ -1,0 +1,19 @@
+{
+    "workers": {
+        "workspace": {
+            "kind": "dotnet-tool",
+            "packageId": "Rnwood.Dataverse.Data.PowerShell.ToolboxWorker",
+            "packageVersion": "0.1.0",
+            "command": "rnwood-powershell-workspace",
+            "dotnet": {
+                "targetFramework": "net10.0",
+                "minimumRuntimeVersion": "10.0.0",
+                "rollForward": "Major"
+            },
+            "platforms": [
+                "all"
+            ]
+        }
+    }
+}
+
