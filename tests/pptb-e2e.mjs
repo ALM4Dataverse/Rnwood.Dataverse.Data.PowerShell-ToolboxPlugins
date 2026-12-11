@@ -323,6 +323,7 @@ if (process.env.PPTB_GALLERY_TOKEN) {
     console.log("gallery auth:", authResult);
 }
 
+if (!process.env.PPTB_E2E_SKIP_ACTIONS) {
 const galleryOpened = await app.evaluate(async ({ webContents }, { id, url }) => {
     const view = webContents.fromId(id);
     const frames = view.mainFrame.framesInSubtree ?? view.mainFrame.frames ?? [];
@@ -347,6 +348,7 @@ if (!process.env.PPTB_E2E_KEEP_GALLERY) {
         if (!frame) return;
         await frame.executeJavaScript(`document.querySelector('[aria-label="Close gallery"]')?.click()`);
     }, { id: viewId, url: iframeSrc });
+}
 }
 
 if (!process.env.PPTB_E2E_SKIP_ACTIONS) {
