@@ -17,3 +17,5 @@ tests/**/screenshots/
 /pptb-*.png
 
 /xrmtb-*.png
+
+/xrmtoolbox/PluginWorker/

@@ -57,7 +57,7 @@ internal sealed class WorkerMethods : IDisposable
     }
 
     [JsonRpcMethod("workspace/start")]
-    public async Task<WorkspaceStartResult> StartAsync(string connectionUrl, string? connectionName, string? connectionId, int connectionSlot)
+    public async Task<WorkspaceStartResult> StartAsync(string connectionUrl, string? connectionName, string? connectionId, int connectionSlot, string? accessToken = null)
     {
         if (String.IsNullOrWhiteSpace(connectionUrl))
             throw new ArgumentException("A Dataverse connection URL is required.", nameof(connectionUrl));
@@ -76,7 +76,8 @@ internal sealed class WorkerMethods : IDisposable
                 connectionUrl.TrimEnd('/'),
                 connectionName ?? uri.Host,
                 connectionId,
-                Math.Clamp(connectionSlot, 0, 9));
+                Math.Clamp(connectionSlot, 0, 9),
+                accessToken);
 
             await _host.StartAsync().ConfigureAwait(false);
 

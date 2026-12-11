@@ -53,6 +53,22 @@ if (-not $SkipModuleDownload) {
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+Write-Host "Publishing the shared workspace worker..." -ForegroundColor Cyan
+$workerProject = Join-Path $root "worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker.csproj"
+$workerOutput = Join-Path $root "xrmtoolbox/PluginWorker"
+if (Test-Path $workerOutput) { Remove-Item -Recurse -Force $workerOutput }
+dotnet publish $workerProject -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o $workerOutput
+if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
+if (Test-Path $moduleDirectory) {
+    Copy-Item -Path $moduleDirectory -Destination (Join-Path $workerOutput "module") -Recurse -Force
+}
+$workspaceDist = Join-Path $root "workspace/dist"
+if (-not (Test-Path (Join-Path $workspaceDist "index.html"))) { throw "The workspace UI build output was not found." }
+$wwwrootTarget = Join-Path $workerOutput "wwwroot"
+if (Test-Path $wwwrootTarget) { Remove-Item -Recurse -Force $wwwrootTarget }
+New-Item -ItemType Directory -Force -Path $wwwrootTarget | Out-Null
+Copy-Item -Path (Join-Path $workspaceDist "*") -Destination $wwwrootTarget -Recurse -Force
+
 $parts = $Version.Split('.')
 while ($parts.Count -lt 4) { $parts += '0' }
 $assemblyVersion = ($parts | Select-Object -First 4) -join '.'

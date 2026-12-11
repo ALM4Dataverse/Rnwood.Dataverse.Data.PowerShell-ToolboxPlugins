@@ -22,6 +22,7 @@ internal sealed class WorkspacePaths
         ScriptsPath = Path.Combine(WorkspaceDirectory, "scripts.json");
         SettingsPath = Path.Combine(WorkspaceDirectory, "settings.json");
         BootstrapPath = Path.Combine(WorkspaceDirectory, "bootstrap.ps1");
+        AccessTokenPath = Path.Combine(WorkspaceDirectory, "access-token.txt");
         ModuleDirectory = Path.Combine(AppContext.BaseDirectory, "module");
         WwwRoot = Path.Combine(AppContext.BaseDirectory, "wwwroot");
     }
@@ -34,6 +35,7 @@ internal sealed class WorkspacePaths
     public string ScriptsPath { get; }
     public string SettingsPath { get; }
     public string BootstrapPath { get; }
+    public string AccessTokenPath { get; }
     public string ModuleDirectory { get; }
     public string WwwRoot { get; }
 

@@ -21,6 +21,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
     private readonly string _connectionName;
     private readonly string? _connectionId;
     private readonly int _connectionSlot;
+    private readonly string? _accessToken;
     private readonly WorkspacePaths _paths = new();
     private readonly ConcurrentDictionary<string, PowerShellSession> _sessions = new();
     private readonly CompletionHost _completion = new();
@@ -37,12 +38,14 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         string connectionUrl,
         string connectionName,
         string? connectionId,
-        int connectionSlot)
+        int connectionSlot,
+        string? accessToken = null)
     {
         _connectionUrl = connectionUrl;
         _connectionName = connectionName;
         _connectionId = connectionId;
         _connectionSlot = connectionSlot;
+        _accessToken = accessToken;
     }
 
     public string State { get; private set; } = "starting";
@@ -67,6 +70,15 @@ internal sealed class WorkspaceHost : IAsyncDisposable
             throw new FileNotFoundException("The bundled PowerShell module manifest was not found.", _paths.ModuleManifest);
         if (!Directory.Exists(_paths.WwwRoot) || !File.Exists(Path.Combine(_paths.WwwRoot, "index.html")))
             throw new DirectoryNotFoundException($"The workspace web assets were not found at '{_paths.WwwRoot}'.");
+
+        if (!String.IsNullOrWhiteSpace(_accessToken))
+        {
+            _paths.WriteUserOnlyFile(_paths.AccessTokenPath, _accessToken);
+        }
+        else if (File.Exists(_paths.AccessTokenPath))
+        {
+            File.Delete(_paths.AccessTokenPath);
+        }
 
         ExtractResource("Scripts.bootstrap.ps1", _paths.BootstrapPath);
         var completionScript = Path.Combine(_paths.WorkspaceDirectory, "completion-host.ps1");

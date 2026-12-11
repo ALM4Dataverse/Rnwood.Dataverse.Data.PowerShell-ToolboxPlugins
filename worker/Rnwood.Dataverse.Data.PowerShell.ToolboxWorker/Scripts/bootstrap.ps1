@@ -219,6 +219,24 @@ try {
     # PowerShell's normal default is High, which would not prompt for them.
     $global:ConfirmPreference = 'Medium'
 
+    $accessTokenPath = Join-Path $WorkspaceDirectory 'access-token.txt'
+    if ((Test-Path $accessTokenPath) -and -not [string]::IsNullOrWhiteSpace($ConnectionUrl)) {
+        try {
+            $accessToken = (Get-Content -LiteralPath $accessTokenPath -Raw).Trim()
+            Remove-Item -LiteralPath $accessTokenPath -Force -ErrorAction SilentlyContinue
+            if (-not [string]::IsNullOrWhiteSpace($accessToken)) {
+                Write-Host 'Connecting with the XrmToolBox connection token...' -ForegroundColor Gray
+                $connection = Get-DataverseConnection -Url $ConnectionUrl -AccessToken $accessToken -SetAsDefault -ErrorAction Stop
+                Write-RnwoodWorkspaceStatus -State 'connected' -Connection $connection
+                Write-Host 'Connected successfully.' -ForegroundColor Green
+            }
+        }
+        catch {
+            Write-RnwoodWorkspaceStatus -State 'error' -ErrorText $_.Exception.Message
+            Write-Host "Connection token sign-in failed: $($_.Exception.Message)" -ForegroundColor Red
+        }
+    }
+
     Write-RnwoodWorkspaceStatus -State 'ready'
     Write-Host 'Module ready. Ctrl+Space completes commands; use the editor for multi-line scripts.' -ForegroundColor DarkGray
     Write-Host 'Confirmation: Standard (ConfirmPreference = Medium). Destructive commands will prompt.' -ForegroundColor Green

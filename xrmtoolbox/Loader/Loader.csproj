@@ -79,6 +79,10 @@
     <RemoveDir Directories="$(PluginStagingFolder)" />
     <MakeDir Directories="$(PluginStagingFolder)" />
     <Copy SourceFiles="@(XrmToolboxPluginFiles)" DestinationFolder="$(PluginStagingFolder)\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <WorkerFiles Include="$(ProjectDir)..\PluginWorker\**\*.*" Condition="Exists('$(ProjectDir)..\PluginWorker')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(WorkerFiles)" DestinationFolder="$(PluginStagingFolder)\worker\%(RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>
 
   <Target Name="CreatePluginZip" AfterTargets="BuildXrmToolboxPlugin" Condition=" '$(Configuration)' == 'Release' ">

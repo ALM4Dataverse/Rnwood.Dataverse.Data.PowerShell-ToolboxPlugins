@@ -360,7 +360,7 @@ export default function App() {
                                         </div>
                                     </div>
                                     <div className="notice info">
-                                        <p>Windows uses WAM with a browser fallback; macOS and Linux use the browser.</p>
+                                        <p>Sign-in opens your browser. Run <code>Connect-DataverseWorkspace</code> without <code>-Interactive</code> to try WAM.</p>
                                     </div>
                                 </div>
 

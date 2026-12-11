@@ -295,7 +295,7 @@ export default function App() {
             if (!ready) {
                 throw new Error("The PowerShell session did not start in time.");
             }
-            await api.sendCommand(id, "Connect-DataverseWorkspace");
+            await api.sendCommand(id, "Connect-DataverseWorkspace -Interactive");
         } catch (error) {
             setNotice(error instanceof Error ? error.message : String(error));
         } finally {
