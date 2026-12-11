@@ -1,5 +1,5 @@
 param(
-    [string]$ModuleVersion = "4.0.0",
+    [string]$ModuleVersion = "3.5.5",
     [string]$Version = "1.0.0",
     [switch]$SkipModuleDownload
 )

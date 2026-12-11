@@ -93,7 +93,7 @@ pwsh -NoProfile -File scripts/build.ps1
 ```
 
 The build downloads the pinned `Rnwood.Dataverse.Data.PowerShell` module from PowerShell Gallery
-(`4.0.0` by default), copies the `net8.0` payload into the worker, builds the UI and
+(`3.5.5` by default), copies the `net8.0` payload into the worker, builds the UI and
 creates `artifacts/worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker.0.1.0.nupkg`.
 
 Set `RNWOOD_MODULE_PATH` to a local module build to skip the download.
@@ -101,7 +101,7 @@ Set `RNWOOD_MODULE_PATH` to a local module build to skip the download.
 The migrated XrmToolBox package keeps the existing NuGet package ID and is built on Windows with:
 
 ```powershell
-pwsh -NoProfile -File scripts/build-xrmtoolbox.ps1 -Version 4.0.0
+pwsh -NoProfile -File scripts/build-xrmtoolbox.ps1 -Version 3.5.5
 ```
 
 ## License

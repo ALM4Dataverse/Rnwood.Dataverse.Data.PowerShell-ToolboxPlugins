@@ -37,7 +37,7 @@ pwsh -NoProfile -File scripts/build.ps1
 The build:
 
 1. Builds the workspace UI and copies it to `worker/.../wwwroot`.
-2. Downloads `Rnwood.Dataverse.Data.PowerShell` `4.0.0` from PowerShell Gallery and copies the
+2. Downloads `Rnwood.Dataverse.Data.PowerShell` `3.5.5` from PowerShell Gallery and copies the
    `net8.0` cmdlets, loader, runtime assets and module manifest to `worker/.../module`.
 3. Packs `Rnwood.Dataverse.Data.PowerShell.ToolboxWorker.0.1.0.nupkg` into `artifacts/worker`.
 4. Copies the package to `artifacts/local-nuget-feed` for a ToolBox developer build.
