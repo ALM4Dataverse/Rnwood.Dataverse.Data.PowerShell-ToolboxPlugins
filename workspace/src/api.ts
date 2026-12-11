@@ -227,7 +227,12 @@ export function notifyParent(message: Record<string, unknown>): void {
 }
 
 export function openExternal(url: string): void {
-    notifyParent({ type: "open-url", url });
+    if (window.parent !== window) {
+        notifyParent({ type: "open-url", url });
+        return;
+    }
+    // XrmToolBox (and browser previews) host the workspace as the top window.
+    window.open(url, "_blank", "noopener,noreferrer");
 }
 
 

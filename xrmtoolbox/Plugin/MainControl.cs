@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
@@ -25,8 +26,10 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
         private ConnectionDetail latestDetail;
         private IOrganizationService latestService;
         private string startedUrl = "";
+        private string startedToken = "";
         private bool starting;
         private bool restartPending;
+        private bool newWindowHooked;
         private bool requestedConnection;
 
         public MainControl()
@@ -108,7 +111,9 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
 
             var detail = latestDetail ?? ConnectionDetail;
             var url = ResolveConnectionUrl(detail);
-            if (string.IsNullOrWhiteSpace(url))
+            var service = detail?.ServiceClient ?? latestService as CrmServiceClient ?? Service as CrmServiceClient;
+            var token = service?.CurrentAccessToken ?? "";
+            if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(token))
             {
                 ShowWaiting();
                 if (!requestedConnection && IsHandleCreated)
@@ -122,7 +127,9 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
                 return;
             }
 
-            if (worker != null && string.Equals(url, startedUrl, StringComparison.OrdinalIgnoreCase))
+            if (worker != null &&
+                string.Equals(url, startedUrl, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(token, startedToken, StringComparison.Ordinal))
             {
                 ShowWorkspace();
                 return;
@@ -134,7 +141,6 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
                 worker?.Dispose();
                 worker = null;
 
-                var service = detail?.ServiceClient ?? Service as CrmServiceClient;
                 var pluginDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? "";
                 var workerPath = Path.Combine(pluginDirectory, "worker", "Rnwood.Dataverse.Data.PowerShell.ToolboxWorker.exe");
                 if (!File.Exists(workerPath))
@@ -146,10 +152,20 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
                 var workspaceUrl = await worker.StartAsync(
                     url,
                     detail?.ConnectionName ?? "XrmToolBox",
-                    service?.CurrentAccessToken ?? "");
+                    token);
                 startedUrl = url;
+                startedToken = token;
 
                 await webView.EnsureCoreWebView2Async();
+                if (!newWindowHooked)
+                {
+                    webView.CoreWebView2.NewWindowRequested += (_, args) =>
+                    {
+                        args.Handled = true;
+                        OpenExternal(args.Uri);
+                    };
+                    newWindowHooked = true;
+                }
                 webView.Source = new Uri(workspaceUrl);
                 ShowWorkspace();
             }
@@ -186,6 +202,24 @@ namespace Rnwood.Dataverse.Data.PowerShell.XrmToolboxPlugin
             {
                 // XrmToolBox may not be ready to show the picker yet; the timer retries.
                 requestedConnection = false;
+            }
+        }
+
+        private static void OpenExternal(string uri)
+        {
+            if (!Uri.TryCreate(uri, UriKind.Absolute, out var parsed) ||
+                (parsed.Scheme != Uri.UriSchemeHttps && parsed.Scheme != Uri.UriSchemeHttp))
+            {
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo(parsed.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch
+            {
+                // The browser may be unavailable; leave the URI visible in the UI.
             }
         }
 

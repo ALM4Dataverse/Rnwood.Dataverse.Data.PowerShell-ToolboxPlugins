@@ -1660,7 +1660,7 @@ kbd {
 
 /* GitHub sign-in modal */
 .gallery-modal-backdrop {
-    position: absolute;
+    position: fixed;
     inset: 0;
     z-index: 60;
     display: flex;
@@ -1673,7 +1673,7 @@ kbd {
 
 .gallery-modal {
     width: min(460px, 100%);
-    max-height: calc(100% - 48px);
+    max-height: calc(100vh - 48px);
     overflow: auto;
     display: flex;
     flex-direction: column;
@@ -1764,10 +1764,13 @@ kbd {
 }
 
 .gallery-modal-actions {
+    position: sticky;
+    bottom: 0;
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    padding-top: 4px;
+    padding: 10px 0 2px;
+    background: var(--surface);
 }
 
 .gallery-auth-hint {
@@ -1779,4 +1782,10 @@ kbd {
 
 .gallery-auth-hint a {
     color: var(--accent, #0f6cbd);
+}
+
+.gallery-modal-close {
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }

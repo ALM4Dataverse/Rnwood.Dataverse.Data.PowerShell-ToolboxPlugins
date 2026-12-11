@@ -195,11 +195,23 @@ export default function App() {
             sessionRef.current = session;
 
             setStartMessage("Starting the PowerShell workspace…");
+            // Reuse the MSAL session PPTB already established. This is the only clean
+            // hand-off: proxying operations back to PPTB would serialize the worker and
+            // would not cover the full SDK/REST surface the PowerShell module exposes.
+            const accessToken = await host.getAccessToken(connection.id).catch(() => null);
+            if (host.supportsAccessToken() && !accessToken) {
+                await session.dispose().catch(() => undefined);
+                sessionRef.current = null;
+                setError("Sign in to this connection in Power Platform ToolBox, then start the workspace again. The worker reuses the Power Platform ToolBox session.");
+                setPhase("error");
+                return;
+            }
             const result = await session.request<WorkspaceStartResult>("workspace/start", {
                 connectionUrl: connection.url,
                 connectionName: connection.name,
                 connectionId: connection.id,
                 connectionSlot: 0,
+                accessToken,
             });
 
             setStartMessage("Waiting for the workspace to become ready…");
@@ -333,14 +345,16 @@ export default function App() {
                                     <div className="section-heading">
                                         <div>
                                             <h2>Sign-in</h2>
-                                            <p className="muted small">Uses the connection profile and Microsoft sign-in cache from Power Platform ToolBox.</p>
+                                            <p className="muted small">The worker reuses your existing Microsoft sign-in session from Power Platform ToolBox.</p>
                                         </div>
                                     </div>
                                     <div className="notice info">
                                         <p>
-                                            If Microsoft needs consent or MFA, a browser window opens once. The sign-in is cached for
-                                            next time; no separate workspace account is created.
+                                            You do not need to log in again. This is needed because of current limitations in PPTB's
+                                            worker process model: proxying every Dataverse operation back through ToolBox would
+                                            serialize calls and could not cover the full SDK/REST surface used by the PowerShell module.
                                         </p>
+                                        <p className="muted small">If Microsoft requires consent or MFA, a browser window opens once.</p>
                                     </div>
                                 </div>
 

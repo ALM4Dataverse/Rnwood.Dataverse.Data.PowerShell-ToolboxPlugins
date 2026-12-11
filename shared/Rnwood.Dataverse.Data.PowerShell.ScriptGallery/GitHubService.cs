@@ -254,7 +254,7 @@ namespace Rnwood.Dataverse.Data.PowerShell.ScriptGallery
             catch (ApiException apiEx) when ((int)apiEx.StatusCode >= 500)
             {
                 Console.Error.WriteLine($"Gallery auth poll HTTP {(int)apiEx.StatusCode}");
-                return (false, "GitHub returned a temporary server error. Retrying...", true);
+                return (false, "GitHub's device authorization service returned an error. Use a personal access token below, or try again later.", false);
             }
             catch (ApiException apiEx) when (apiEx.StatusCode == System.Net.HttpStatusCode.BadRequest)
             {

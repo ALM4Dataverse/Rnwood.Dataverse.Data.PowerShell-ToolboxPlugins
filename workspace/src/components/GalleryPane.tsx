@@ -93,18 +93,18 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
         try {
             const result = await api.galleryItems(search, tag ? [tag] : [], mine);
             setItems(result.items);
-            if (selected) {
-                const updated = result.items.find((item) => item.number === selected.number);
-                if (updated) {
-                    setSelected(updated);
+            setSelected((current) => {
+                if (!current) {
+                    return current;
                 }
-            }
+                return result.items.find((item) => item.number === current.number) ?? current;
+            });
         } catch (listError) {
             setError(listError instanceof Error ? listError.message : String(listError));
         } finally {
             setLoading(false);
         }
-    }, [search, tag, mine, selected]);
+    }, [search, tag, mine]);
 
     useEffect(() => {
         void refreshAuth();
@@ -545,7 +545,10 @@ export function GalleryPane({ onClose, onLoadScript }: Props) {
                     <div className="gallery-modal" role="dialog" aria-modal="true" aria-labelledby="gallery-auth-title">
                         <div className="gallery-modal-header">
                             <h3 id="gallery-auth-title"><PersonRegular /> Authorize GitHub</h3>
-                            <Button appearance="subtle" icon={<DismissRegular />} onClick={cancelSignIn} aria-label="Cancel sign-in" />
+                            <div className="gallery-modal-close">
+                                <Button appearance="secondary" size="small" onClick={cancelSignIn}>Cancel</Button>
+                                <Button appearance="subtle" icon={<DismissRegular />} onClick={cancelSignIn} aria-label="Cancel sign-in" />
+                            </div>
                         </div>
                         <p className="gallery-modal-lead">
                             Sign in to browse, load and share community PowerShell scripts. The gallery uses your GitHub account and browser session.

@@ -27,6 +27,8 @@ export interface Host {
     getTheme(): Promise<"light" | "dark">;
     getConnections(): Promise<HostConnection[]>;
     getActiveConnection(): Promise<HostConnection | null>;
+    getAccessToken(connectionId: string): Promise<string | null>;
+    supportsAccessToken(): boolean;
     connectWorker(): Promise<HostWorkerSession>;
     openExternal(url: string): Promise<void>;
     copyText(text: string): Promise<void>;
@@ -103,6 +105,36 @@ export function createHost(): Host {
                       environment: connection.environment,
                   }
                 : null;
+        },
+        // Reusing the host's MSAL access token is the only clean bridge for the native
+        // worker. Proxying every Dataverse operation back through PPTB would serialize the
+        // worker (it can run calls in parallel) and mapping every SDK type to the host's
+        // REST API would be incomplete; the PowerShell module covers the full SDK and REST
+        // surface.
+        async getAccessToken(_connectionId: string) {
+            if (!isAvailable) {
+                return null;
+            }
+            const connections = requireApi().connections as ToolBoxAPI.ConnectionsAPI & {
+                getAccessToken?: (target?: "primary" | "secondary" | number) => Promise<string | null>;
+            };
+            if (typeof connections.getAccessToken !== "function") {
+                return null;
+            }
+            try {
+                return await connections.getAccessToken("primary");
+            } catch {
+                return null;
+            }
+        },
+        supportsAccessToken() {
+            if (!isAvailable) {
+                return false;
+            }
+            const connections = requireApi().connections as ToolBoxAPI.ConnectionsAPI & {
+                getAccessToken?: (target?: "primary" | "secondary" | number) => Promise<string | null>;
+            };
+            return typeof connections.getAccessToken === "function";
         },
         async connectWorker() {
             const session = await requireApi().workers.connect("workspace", {});
