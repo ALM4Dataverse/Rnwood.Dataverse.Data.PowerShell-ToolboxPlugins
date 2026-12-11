@@ -4,7 +4,7 @@
 
 - Initial Power Platform ToolBox port of the XrmToolBox PowerShell Scripting Workspace, released as the
   Dataverse PowerShell Scripting Workspace.
-- Interactive PowerShell 7 console tabs, Monaco editor with module completion, and command help.
+- Interactive PowerShell 7 console tabs with Ctrl+Space completion, Monaco editor completion, and command help.
 - A single workspace header using the Rnwood.Dataverse.Data.PowerShell module icon.
 - Uses the Dataverse connection selected in ToolBox with explicit WAM or interactive sign-in.
 - Bundles the released Rnwood.Dataverse.Data.PowerShell module for PowerShell 7 on .NET 8 and .NET 10.

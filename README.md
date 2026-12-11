@@ -6,7 +6,7 @@ module inside [Power Platform ToolBox](https://www.powerplatformtoolbox.com/).
 
 The tool is **Dataverse PowerShell Scripting Workspace**. It gives you:
 
-- an interactive PowerShell 7 console with tabs;
+- an interactive PowerShell 7 console with tabs and Ctrl+Space completion;
 - a Monaco script editor with live module completion, Run, Open and Save;
 - a help browser with syntax, parameters and examples from the loaded module;
 - a GitHub Discussions script gallery with search, tags, detail, comments, voting, submit/edit and
