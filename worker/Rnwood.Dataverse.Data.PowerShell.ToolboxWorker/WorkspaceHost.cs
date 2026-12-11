@@ -305,7 +305,9 @@ internal sealed class WorkspaceHost : IAsyncDisposable
             try
             {
                 var result = await _completion.CompleteAsync(body.Script ?? "", body.Cursor, cancellationToken).ConfigureAwait(false);
-                await WriteJsonAsync(response, 200, new { items = result["items"] }).ConfigureAwait(false);
+                // Keep the items as a JToken. Wrapping a JToken in an anonymous object makes
+                // System.Text.Json serialize its enumerable structure instead of its JSON.
+                await WriteJsonAsync(response, 200, new Newtonsoft.Json.Linq.JObject { ["items"] = result["items"] }).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -319,7 +321,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
             try
             {
                 var result = await _completion.GetCommandsAsync(cancellationToken).ConfigureAwait(false);
-                await WriteJsonAsync(response, 200, new { items = result["items"] }).ConfigureAwait(false);
+                await WriteJsonAsync(response, 200, new Newtonsoft.Json.Linq.JObject { ["items"] = result["items"] }).ConfigureAwait(false);
             }
             catch (Exception ex)
             {

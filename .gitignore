@@ -21,3 +21,5 @@ tests/**/screenshots/
 /xrmtoolbox/PluginWorker/
 
 /gallery-*.png
+
+/completion.png

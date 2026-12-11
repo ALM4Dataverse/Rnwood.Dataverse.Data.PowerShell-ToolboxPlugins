@@ -118,6 +118,14 @@ export function TerminalPane({ id, title, token, active, theme, onReady, onExit 
         terminal.open(host);
         terminalRef.current = terminal;
         fitRef.current = fit;
+        // Fit before the shell starts so PowerShell receives its final size in the initial
+        // request. Starting at the default 80x24 and resizing afterwards makes PSReadLine
+        // redraw the prompt on a new bottom row, leaving a stale prompt behind.
+        try {
+            fit.fit();
+        } catch {
+            // The pane may not be visible yet.
+        }
 
         const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
         const query = new URLSearchParams({
