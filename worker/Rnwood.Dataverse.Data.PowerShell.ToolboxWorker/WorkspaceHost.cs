@@ -381,6 +381,31 @@ internal sealed class WorkspaceHost : IAsyncDisposable
             return;
         }
 
+        if (path.Equals("/api/help/context", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "POST")
+        {
+            var body = await ReadJsonAsync<CompletionRequest>(request, cancellationToken).ConfigureAwait(false);
+            if (body == null)
+            {
+                await WriteJsonAsync(response, 400, new { error = "A script and cursor are required." }).ConfigureAwait(false);
+                return;
+            }
+
+            try
+            {
+                var result = await _completion.GetHelpContextAsync(body.Script ?? "", body.Cursor, cancellationToken).ConfigureAwait(false);
+                await WriteJsonAsync(response, 200, new Newtonsoft.Json.Linq.JObject
+                {
+                    ["command"] = result["command"],
+                    ["parameter"] = result["parameter"]
+                }).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                await WriteJsonAsync(response, 503, new { error = ex.Message }).ConfigureAwait(false);
+            }
+            return;
+        }
+
         if (path.Equals("/api/help/command", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "GET")
         {
             var name = request.QueryString["name"];

@@ -105,6 +105,27 @@ The worker must be installed from an exact NuGet package. For local development:
 Packaged production builds reject local feeds. Publish the worker to nuget.org and the tool to npm
 for a normal marketplace installation.
 
+## Access token hand-off
+
+Both hosts give the worker a Dataverse access token; the worker never exposes it over its loopback
+HTTP API.
+
+- **Power Platform ToolBox**: the tool calls `toolboxAPI.connections.getAccessToken("primary")`. The
+  preload bridge resolves the tool's primary connection id, invokes the main-process
+  `GET_ACCESS_TOKEN` channel, and `DataverseManager.getConnectionWithToken` obtains the token from
+  MSAL (`acquireTokenSilently` for interactive connections, client credentials for client-secret
+  connections). The tool passes the token in the `workspace/start` or `workspace/setConnection`
+  JSON-RPC request over the native worker's stdio pipe.
+- **XrmToolBox**: `MainControl` reads `ConnectionDetail.ServiceClient.CurrentAccessToken` for the
+  environment selected in XrmToolBox and passes it in the same `workspace/start` /
+  `workspace/setConnection` JSON-RPC calls.
+
+The worker keeps the token in memory and gives it to each new console through
+`RNWOOD_CONNECTION_TOKEN`; the console uses `Get-DataverseConnection -AccessToken { ... }`. Existing
+consoles keep the session they started with. The completion host receives the current token at
+startup and through a private stdin message when the connection changes. No token file is written,
+and `/api/status` only reports `tokenProvided`.
+
 ## Notes
 
 - The worker targets .NET 10 LTS. Keep `pptb.config.json` `targetFramework`, `minimumRuntimeVersion`,

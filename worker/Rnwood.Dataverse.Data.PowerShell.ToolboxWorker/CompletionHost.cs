@@ -129,6 +129,9 @@ internal sealed class CompletionHost : IAsyncDisposable
     public Task<JObject> GetHelpAsync(string name, CancellationToken cancellationToken)
         => RequestAsync("help", new Dictionary<string, object?> { ["name"] = name }, TimeSpan.FromSeconds(30), cancellationToken);
 
+    public Task<JObject> GetHelpContextAsync(string script, int cursor, CancellationToken cancellationToken)
+        => RequestAsync("helpcontext", new Dictionary<string, object?> { ["script"] = script, ["cursor"] = cursor }, TimeSpan.FromSeconds(30), cancellationToken);
+
     private async Task<JObject> RequestAsync(string type, object? payload, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var process = _process;

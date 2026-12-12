@@ -8,7 +8,8 @@ The tool is **Dataverse PowerShell Scripting Workspace**. It gives you:
 
 - an interactive PowerShell 7 console with tabs and Ctrl+Space completion;
 - a Monaco script editor with live module completion, Run, Open and Save;
-- a help browser with syntax, parameters and examples from the loaded module;
+- a help browser with syntax, parameters and examples from the loaded module, which follows the
+  editor cursor and highlights the parameter in use (with a **Follow cursor** switch);
 - a GitHub Discussions script gallery with search, tags, detail, comments, voting, submit/edit and
   load-to-editor;
 - automatic use of the Dataverse environment selected in ToolBox;

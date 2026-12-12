@@ -661,6 +661,21 @@ kbd {
     background: var(--surface-2);
 }
 
+.help-parameter.highlight {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.help-auto-switch {
+    margin-left: auto;
+    font-size: 11px;
+}
+
+.help-auto-switch .fui-Switch__label {
+    font-size: 11px;
+    white-space: nowrap;
+}
+
 .help-parameter-name {
     font-weight: 600;
     font-family: "Cascadia Code", Consolas, monospace;

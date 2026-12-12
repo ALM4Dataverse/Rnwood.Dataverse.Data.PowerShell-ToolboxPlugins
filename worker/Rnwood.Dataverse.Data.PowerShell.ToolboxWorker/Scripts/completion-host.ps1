@@ -149,6 +149,42 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
                 Send-Response @{ id = $request.id; ok = $true; items = $items }
             }
 
+            'helpcontext' {
+                $script = [string]$request.script
+                $cursor = [int]$request.cursor
+                if ($cursor -lt 0) { $cursor = 0 }
+                if ($cursor -gt $script.Length) { $cursor = $script.Length }
+
+                $tokens = $null
+                $parseErrors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseInput($script, [ref]$tokens, [ref]$parseErrors)
+                $commands = @($ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.Extent.StartOffset -le $cursor
+                }, $true))
+                $commandAst = $commands | Sort-Object { $_.Extent.StartOffset } | Select-Object -Last 1
+
+                $commandName = $null
+                $parameterName = $null
+                if ($commandAst) {
+                    $commandName = $commandAst.GetCommandName()
+                    $parameterAst = @($commandAst.CommandElements | Where-Object {
+                        $_ -is [System.Management.Automation.Language.CommandParameterAst] -and $_.Extent.StartOffset -le $cursor
+                    }) | Select-Object -Last 1
+                    if ($parameterAst) {
+                        $parameterName = $parameterAst.ParameterName
+                    }
+                }
+
+                Send-Response @{
+                    id        = $request.id
+                    ok        = $true
+                    command   = $commandName
+                    parameter = $parameterName
+                }
+            }
+
             'help' {
                 $name = [string]$request.name
                 $help = Get-Help $name -Full -ErrorAction Stop

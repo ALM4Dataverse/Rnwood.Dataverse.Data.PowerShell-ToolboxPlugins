@@ -177,6 +177,40 @@ try {
             );
         }
     }
+
+    const helpCases = [
+        {
+            name: "help context: command and parameter",
+            script: "Get-DataverseRecord -TableName acc",
+            expect: (result) => result.command === "Get-DataverseRecord" && result.parameter === "TableName",
+        },
+        {
+            name: "help context: trailing space",
+            script: "Get-DataverseRecord -TableName account -Columns ",
+            expect: (result) => result.command === "Get-DataverseRecord" && result.parameter === "Columns",
+        },
+        {
+            name: "help context: command only",
+            script: "Get-DataverseWhoAmI",
+            expect: (result) => result.command === "Get-DataverseWhoAmI" && !result.parameter,
+        },
+        {
+            name: "help context: no command",
+            script: "   ",
+            expect: (result) => !result.command,
+        },
+    ];
+
+    for (let i = 0; i < helpCases.length; i++) {
+        const testCase = helpCases[i];
+        const result = await request({ id: 100 + i, type: "helpcontext", script: testCase.script, cursor: testCase.script.length });
+        if (result.ok === true && testCase.expect(result)) {
+            console.log(`PASS ${testCase.name}`);
+        } else {
+            failures++;
+            console.error(`FAIL ${testCase.name}: command=${result.command} parameter=${result.parameter} ${result.error ?? ""}`);
+        }
+    }
 } finally {
     child.stdin.end();
     child.kill();

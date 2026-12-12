@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Switch } from "@fluentui/react-components";
 import { openExternal, type HelpCommand, type HelpDetail } from "../api";
 
 interface Props {
@@ -8,12 +9,54 @@ interface Props {
     loading: boolean;
     error: string | null;
     completionState: string;
+    highlightParameter?: string | null;
+    autoHelp: boolean;
+    onAutoHelpChange: (value: boolean) => void;
     onSelect: (name: string) => void;
 }
 
-export function HelpPane({ commands, selected, detail, loading, error, completionState, onSelect }: Props) {
+export function HelpPane({
+    commands,
+    selected,
+    detail,
+    loading,
+    error,
+    completionState,
+    highlightParameter,
+    autoHelp,
+    onAutoHelpChange,
+    onSelect,
+}: Props) {
     const [filter, setFilter] = useState("");
     const [showGettingStarted, setShowGettingStarted] = useState(false);
+    const detailRef = useRef<HTMLDivElement>(null);
+    const parameterRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+    useEffect(() => {
+        if (selected) {
+            setShowGettingStarted(false);
+        }
+    }, [selected]);
+
+    useEffect(() => {
+        if (detailRef.current) {
+            detailRef.current.scrollTo({ top: 0 });
+        }
+    }, [detail?.name]);
+
+    useEffect(() => {
+        if (!highlightParameter) {
+            return;
+        }
+        const element = parameterRefs.current.get(highlightParameter.toLowerCase());
+        if (!element) {
+            return;
+        }
+        const timer = window.setTimeout(() => {
+            element.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }, 50);
+        return () => window.clearTimeout(timer);
+    }, [highlightParameter, detail]);
 
     const filtered = useMemo(() => {
         const value = filter.trim().toLowerCase();
@@ -27,6 +70,12 @@ export function HelpPane({ commands, selected, detail, loading, error, completio
         <section className="help-pane" aria-label="Help">
             <div className="pane-toolbar">
                 <div className="pane-toolbar-title">Help</div>
+                <Switch
+                    className="help-auto-switch"
+                    checked={autoHelp}
+                    onChange={(_event, data) => onAutoHelpChange(data.checked)}
+                    label="Follow cursor"
+                />
                 <button
                     type="button"
                     className="button subtle small-button"
@@ -119,7 +168,7 @@ Get-DataverseConnection | Select-Object ConnectedOrgFriendlyName, ConnectedOrgUr
                                 ))
                             )}
                         </div>
-                        <div className="help-detail">
+                        <div className="help-detail" ref={detailRef}>
                             {loading ? (
                                 <p className="muted">Loading help…</p>
                             ) : error ? (
@@ -145,7 +194,22 @@ Get-DataverseConnection | Select-Object ConnectedOrgFriendlyName, ConnectedOrgUr
                                             <h3>Parameters</h3>
                                             <div className="help-parameters">
                                                 {detail.parameters.map((parameter) => (
-                                                    <div className="help-parameter" key={parameter.name}>
+                                                    <div
+                                                        className={`help-parameter ${
+                                                            highlightParameter &&
+                                                            highlightParameter.toLowerCase() === parameter.name.toLowerCase()
+                                                                ? "highlight"
+                                                                : ""
+                                                        }`}
+                                                        key={parameter.name}
+                                                        ref={(element) => {
+                                                            if (element) {
+                                                                parameterRefs.current.set(parameter.name.toLowerCase(), element);
+                                                            } else {
+                                                                parameterRefs.current.delete(parameter.name.toLowerCase());
+                                                            }
+                                                        }}
+                                                    >
                                                         <div className="help-parameter-name">
                                                             -{parameter.name}
                                                             {parameter.required ? <span className="required">required</span> : null}

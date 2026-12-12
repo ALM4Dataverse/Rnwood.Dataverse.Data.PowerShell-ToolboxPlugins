@@ -58,6 +58,15 @@ export default function App() {
     const [helpDetail, setHelpDetail] = useState<HelpDetail | null>(null);
     const [helpLoading, setHelpLoading] = useState(false);
     const [helpError, setHelpError] = useState<string | null>(null);
+    const [helpParameter, setHelpParameter] = useState<string | null>(null);
+    const [autoHelp, setAutoHelp] = useState<boolean>(() => {
+        try {
+            return window.localStorage.getItem("rnwood.autoHelp") !== "false";
+        } catch {
+            return true;
+        }
+    });
+    const helpContextSeq = useRef(0);
     const [notice, setNotice] = useState<string | null>(null);
     const [connectBusy, setConnectBusy] = useState(false);
     const [galleryOpen, setGalleryOpen] = useState(false);
@@ -224,6 +233,51 @@ export default function App() {
             cancelled = true;
         };
     }, [helpSelected]);
+
+    const updateHelpFromEditor = useCallback(
+        (script: string, cursor: number) => {
+            if (!autoHelp || commands.length === 0) {
+                return;
+            }
+            const sequence = ++helpContextSeq.current;
+            void api
+                .helpContext(script, cursor)
+                .then((context) => {
+                    if (sequence !== helpContextSeq.current) {
+                        return;
+                    }
+                    const name = context.command?.trim();
+                    if (!name) {
+                        return;
+                    }
+                    const match = commands.find((command) => command.name.toLowerCase() === name.toLowerCase());
+                    if (!match) {
+                        return;
+                    }
+                    setHelpSelected(match.name);
+                    setHelpParameter(context.parameter?.trim() || null);
+                })
+                .catch(() => {
+                    // Context help is best-effort; completion status already reports problems.
+                });
+        },
+        [autoHelp, commands],
+    );
+
+    const changeAutoHelp = useCallback((value: boolean) => {
+        setAutoHelp(value);
+        if (!value) {
+            setHelpParameter(null);
+        }
+    }, []);
+
+    useEffect(() => {
+        try {
+            window.localStorage.setItem("rnwood.autoHelp", String(autoHelp));
+        } catch {
+            // Ignore storage failures.
+        }
+    }, [autoHelp]);
 
     useEffect(() => {
         notifyParent({
@@ -605,6 +659,7 @@ export default function App() {
                                 setCompletionState(state === "ready" ? "ready" : "error");
                                 setCompletionError(message ?? null);
                             }}
+                            onContextChange={updateHelpFromEditor}
                         />
                     </section>
 
@@ -729,7 +784,13 @@ export default function App() {
                     loading={helpLoading}
                     error={helpError ?? completionError}
                     completionState={completionState}
-                    onSelect={(name) => setHelpSelected(name)}
+                    highlightParameter={helpParameter}
+                    autoHelp={autoHelp}
+                    onAutoHelpChange={changeAutoHelp}
+                    onSelect={(name) => {
+                        setHelpParameter(null);
+                        setHelpSelected(name);
+                    }}
                 />
             </div>
 

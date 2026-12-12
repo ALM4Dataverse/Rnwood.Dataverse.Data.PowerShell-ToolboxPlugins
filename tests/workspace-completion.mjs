@@ -214,6 +214,27 @@ try {
     }
     await page.keyboard.press("Escape");
 
+    // Help follows the editor context and can be switched off.
+    await page.waitForFunction(
+        () => document.querySelector(".help-detail h2")?.textContent?.trim() === "Get-DataverseView",
+        null,
+        { timeout: 15000 },
+    );
+    const highlightedParameter = await page.locator(".help-parameter.highlight .help-parameter-name").innerText();
+    console.log("auto help:", await page.locator(".help-detail h2").innerText(), highlightedParameter.trim());
+    if (!highlightedParameter.includes("-ViewType")) {
+        throw new Error("Help did not highlight the parameter at the editor cursor.");
+    }
+    const followCursor = page.getByRole("switch", { name: "Follow cursor" });
+    if (!(await followCursor.isChecked())) {
+        throw new Error("Follow cursor did not default to on.");
+    }
+    await followCursor.click();
+    if (await followCursor.isChecked()) {
+        throw new Error("Follow cursor did not turn off.");
+    }
+    await followCursor.click();
+
     // Changing the host connection must leave existing consoles on the old
     // environment and bind new consoles and script runs to the new one.
     await send("workspace/setConnection", {

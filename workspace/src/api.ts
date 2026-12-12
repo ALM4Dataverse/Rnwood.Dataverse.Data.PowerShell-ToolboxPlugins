@@ -62,6 +62,11 @@ export interface CompletionResult {
     replacementLength?: number;
 }
 
+export interface EditorHelpContext {
+    command?: string | null;
+    parameter?: string | null;
+}
+
 export interface HelpCommand {
     name: string;
     type: string;
@@ -169,6 +174,11 @@ export const api = {
         }),
     commands: () => request<{ items: HelpCommand[] }>("/api/help/commands"),
     help: (name: string) => request<HelpDetail>(`/api/help/command?name=${encodeURIComponent(name)}`),
+    helpContext: (script: string, cursor: number) =>
+        request<EditorHelpContext>("/api/help/context", {
+            method: "POST",
+            body: JSON.stringify({ script, cursor }),
+        }),
     scripts: () => request<ScriptTab[]>("/api/scripts"),
     saveScripts: (tabs: ScriptTab[]) =>
         request<{ ok: boolean }>("/api/scripts", {

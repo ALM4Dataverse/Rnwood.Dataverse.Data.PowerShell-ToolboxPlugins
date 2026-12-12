@@ -9,6 +9,7 @@ interface Props {
     theme: "light" | "dark";
     onChange: (id: string, content: string) => void;
     onCompletionStatus: (status: "ready" | "error", message?: string) => void;
+    onContextChange?: (script: string, cursor: number) => void;
 }
 
 function completionKind(resultType?: string): monaco.languages.CompletionItemKind {
@@ -40,17 +41,20 @@ function completionKind(resultType?: string): monaco.languages.CompletionItemKin
     }
 }
 
-export function EditorPane({ tabs, activeId, theme, onChange, onCompletionStatus }: Props) {
+export function EditorPane({ tabs, activeId, theme, onChange, onCompletionStatus, onContextChange }: Props) {
     const hostRef = useRef<HTMLDivElement>(null);
     const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
     const modelsRef = useRef<Map<string, monaco.editor.ITextModel>>(new Map());
     const activeIdRef = useRef(activeId);
     const onChangeRef = useRef(onChange);
     const statusRef = useRef(onCompletionStatus);
+    const contextChangeRef = useRef(onContextChange);
+    const contextTimerRef = useRef<number | null>(null);
 
     activeIdRef.current = activeId;
     onChangeRef.current = onChange;
     statusRef.current = onCompletionStatus;
+    contextChangeRef.current = onContextChange;
 
     useEffect(() => {
         const host = hostRef.current;
@@ -85,6 +89,21 @@ export function EditorPane({ tabs, activeId, theme, onChange, onCompletionStatus
                 onChangeRef.current(entry[0], model.getValue());
             }
         });
+
+        const reportContext = () => {
+            if (contextTimerRef.current !== null) {
+                window.clearTimeout(contextTimerRef.current);
+            }
+            contextTimerRef.current = window.setTimeout(() => {
+                const model = editor.getModel();
+                const position = editor.getPosition();
+                if (model && position) {
+                    contextChangeRef.current?.(model.getValue(), model.getOffsetAt(position));
+                }
+            }, 250);
+        };
+        const cursorSubscription = editor.onDidChangeCursorPosition(reportContext);
+        const contextContentSubscription = editor.onDidChangeModelContent(reportContext);
 
         const completionProvider = monaco.languages.registerCompletionItemProvider("powershell", {
             triggerCharacters: ["-", "$", ".", " ", "{"],
@@ -139,6 +158,11 @@ export function EditorPane({ tabs, activeId, theme, onChange, onCompletionStatus
             observer.disconnect();
             completionProvider.dispose();
             subscription.dispose();
+            cursorSubscription.dispose();
+            contextContentSubscription.dispose();
+            if (contextTimerRef.current !== null) {
+                window.clearTimeout(contextTimerRef.current);
+            }
             editor.dispose();
             for (const model of modelsRef.current.values()) {
                 model.dispose();
@@ -189,6 +213,11 @@ export function EditorPane({ tabs, activeId, theme, onChange, onCompletionStatus
             }
         }
         editor.focus();
+        const activeModel = models.get(activeId);
+        if (activeModel) {
+            const position = editor.getPosition();
+            contextChangeRef.current?.(activeModel.getValue(), position ? activeModel.getOffsetAt(position) : 0);
+        }
     }, [tabs, activeId]);
 
     useEffect(() => {
