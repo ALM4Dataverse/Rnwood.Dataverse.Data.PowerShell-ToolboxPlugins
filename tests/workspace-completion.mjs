@@ -199,6 +199,21 @@ try {
     if (editorText.includes("--Url")) throw new Error("Editor parameter completion produced a double dash.");
     if (!editorText.includes("-Url")) throw new Error("Editor parameter completion did not apply -Url.");
 
+    // Parameter values must be visible in the editor too (Monaco hides Text-kind items).
+    await focusEditor();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Get-DataverseView -ViewType ", { delay: 20 });
+    await delay(300);
+    await page.keyboard.press("Control+Space");
+    await page.waitForSelector(".suggest-widget.visible", { timeout: 15000 });
+    await delay(800);
+    const editorValueSuggest = await page.locator(".suggest-widget").innerText();
+    console.log("editor value suggestions:", editorValueSuggest.split("\n").slice(0, 6).join(" | "));
+    if (!editorValueSuggest.includes("System") || !editorValueSuggest.includes("Personal")) {
+        throw new Error("Editor parameter value completion did not include System and Personal.");
+    }
+    await page.keyboard.press("Escape");
+
     // Changing the host connection must leave existing consoles on the old
     // environment and bind new consoles and script runs to the new one.
     await send("workspace/setConnection", {

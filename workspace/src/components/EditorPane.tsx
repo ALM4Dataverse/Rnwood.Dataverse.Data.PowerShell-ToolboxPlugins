@@ -19,6 +19,12 @@ function completionKind(resultType?: string): monaco.languages.CompletionItemKin
         case "ParameterName":
         case "Property":
             return monaco.languages.CompletionItemKind.Property;
+        case "ParameterValue":
+            return monaco.languages.CompletionItemKind.Value;
+        case "ProviderItem":
+            return monaco.languages.CompletionItemKind.File;
+        case "ProviderContainer":
+            return monaco.languages.CompletionItemKind.Folder;
         case "Variable":
             return monaco.languages.CompletionItemKind.Variable;
         case "Method":
