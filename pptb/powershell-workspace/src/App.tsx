@@ -505,8 +505,9 @@ export default function App() {
                                             <strong>Use the ToolBox connection API only</strong>
                                             <span className="muted small">
                                                 The worker never receives a token. Dataverse requests are translated and executed
-                                                by ToolBox, with parallel batches. Because ToolBox exposes one connection to the
-                                                tool, changing the active connection restarts the workspace.
+                                                by ToolBox, with parallel batches. Approve the one-time Dataverse header prompt.
+                                                Because ToolBox exposes one connection to the tool, changing the active connection
+                                                restarts the workspace.
                                             </span>
                                         </span>
                                     </label>
