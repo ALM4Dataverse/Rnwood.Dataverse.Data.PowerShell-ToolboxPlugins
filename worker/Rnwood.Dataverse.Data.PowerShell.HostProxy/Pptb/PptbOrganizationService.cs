@@ -797,6 +797,7 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
 
         private PreparedOperation PrepareRetrieveMultiple(RetrieveMultipleRequest request)
         {
+            NormalizeEntityNameConditions(request.Query);
             var fetchXml = QueryExpressionConverter.ToFetchXml(request.Query);
             var parser = new FetchXmlResultParser(fetchXml, Metadata);
 
@@ -815,6 +816,59 @@ namespace MarkMpn.Sql4Cds.LanguageServer.Pptb
                 result.Results["EntityCollection"] = parser.Parse((JObject)response.Json);
                 return result;
             });
+        }
+
+        private void NormalizeEntityNameConditions(QueryBase query)
+        {
+            if (query is QueryExpression expression)
+                NormalizeEntityNameConditions(expression);
+        }
+
+        private void NormalizeEntityNameConditions(QueryExpression query)
+        {
+            NormalizeEntityNameConditions(query.Criteria);
+            foreach (var link in query.LinkEntities)
+                NormalizeEntityNameConditions(link);
+        }
+
+        private void NormalizeEntityNameConditions(LinkEntity link)
+        {
+            NormalizeEntityNameConditions(link.LinkCriteria);
+            foreach (var child in link.LinkEntities)
+                NormalizeEntityNameConditions(child);
+        }
+
+        private void NormalizeEntityNameConditions(FilterExpression filter)
+        {
+            foreach (var condition in filter.Conditions)
+            {
+                // The SDK accepts an entity logical name for EntityName attributes such as
+                // sdkmessagefilter.primaryobjecttypecode, but the Web API FetchXML endpoint
+                // expects the numeric object type code.
+                if (!String.Equals(condition.AttributeName, "primaryobjecttypecode", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                for (var i = 0; i < condition.Values.Count; i++)
+                {
+                    if (!(condition.Values[i] is string name) ||
+                        Int32.TryParse(name, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+                        continue;
+
+                    try
+                    {
+                        var entity = Metadata[name];
+                        if (entity?.ObjectTypeCode is int objectTypeCode)
+                            condition.Values[i] = objectTypeCode;
+                    }
+                    catch
+                    {
+                        // Leave unrecognised values untouched so the platform returns its error.
+                    }
+                }
+            }
+
+            foreach (var child in filter.Filters)
+                NormalizeEntityNameConditions(child);
         }
 
         private (string navigationProperty, bool isCollection, string relatedEntity) GetAssociationNavigationProperty(EntityReference target, Relationship relationship)

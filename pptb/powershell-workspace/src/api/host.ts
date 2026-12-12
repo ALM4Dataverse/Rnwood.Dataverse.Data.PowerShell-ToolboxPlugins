@@ -77,7 +77,7 @@ interface HostBatchParams {
     headers?: Record<string, string>;
 }
 
-async function executeBatchInHost(params: HostBatchParams): Promise<unknown[]> {
+export async function executeBatchInHost(params: HostBatchParams): Promise<unknown[]> {
     const requests = (params.requests ?? []).map((request) => ({
         method: request.method,
         url: request.url,
@@ -87,8 +87,6 @@ async function executeBatchInHost(params: HostBatchParams): Promise<unknown[]> {
         changesetId: request.changesetId,
     }));
 
-    console.log("host dataverse batch", params.target ?? "primary", requests.map((request) => `${request.method} ${request.url}`));
-
     const headers = { ...(params.headers ?? {}) };
     if (params.continueOnError && requests.length > 1) {
         const preferKey = Object.keys(headers).find((key) => key.toLowerCase() === "prefer") ?? "Prefer";
@@ -97,29 +95,40 @@ async function executeBatchInHost(params: HostBatchParams): Promise<unknown[]> {
 
     try {
         const results = await window.dataverseAPI.executeBatch(requests, params.target ?? "primary", headers);
-        return results.map((result) => ({
-            contentId: result.contentId,
-            status: result.status,
-            statusText: result.statusText,
-            headers: result.headers ?? {},
-            batchHeaders: result.batchHeaders ?? {},
-            body:
-                result.body === undefined
-                    ? undefined
-                    : typeof result.body === "string"
-                      ? result.body
-                      : JSON.stringify(result.body),
-        }));
+        // The worker bridge rejects objects with explicit undefined properties, so only
+        // include optional fields when they have a value. A 204 response has no body.
+        return results.map((result) => {
+            const mapped: Record<string, unknown> = {
+                status: result.status,
+                headers: result.headers ?? {},
+                batchHeaders: result.batchHeaders ?? {},
+            };
+            if (result.contentId !== undefined) {
+                mapped.contentId = result.contentId;
+            }
+            if (result.statusText !== undefined) {
+                mapped.statusText = result.statusText;
+            }
+            if (result.body !== undefined) {
+                mapped.body = typeof result.body === "string" ? result.body : JSON.stringify(result.body);
+            }
+            return mapped;
+        });
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        return requests.map((request) => ({
-            contentId: request.contentId,
-            status: 500,
-            statusText: "Internal Server Error",
-            headers: {},
-            batchHeaders: {},
-            body: JSON.stringify({ error: { code: "", message } }),
-        }));
+        return requests.map((request) => {
+            const mapped: Record<string, unknown> = {
+                status: 500,
+                statusText: "Internal Server Error",
+                headers: {},
+                batchHeaders: {},
+                body: JSON.stringify({ error: { code: "", message } }),
+            };
+            if (request.contentId !== undefined) {
+                mapped.contentId = request.contentId;
+            }
+            return mapped;
+        });
     }
 }
 
