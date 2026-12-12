@@ -168,8 +168,40 @@ try {
         Remove-Item -LiteralPath $accessTokenPath -Force -Confirm:$false -ErrorAction SilentlyContinue
     }
 
+    # ToolBox connection-API mode: the worker has no access token. The thin client
+    # forwards SDK requests to the worker, which translates them and asks ToolBox to
+    # execute them through its own connection.
+    $hostProxy = $env:RNWOOD_PROXY -eq '1'
+    $hostProxyUrl = [string]$env:RNWOOD_PROXY_URL
+    $hostProxyToken = [string]$env:RNWOOD_PROXY_TOKEN
+    Remove-Item Env:\RNWOOD_PROXY -Force -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-Item Env:\RNWOOD_PROXY_URL -Force -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-Item Env:\RNWOOD_PROXY_TOKEN -Force -Confirm:$false -ErrorAction SilentlyContinue
+
     $tokenAttempted = $false
-    if ((-not [string]::IsNullOrWhiteSpace($accessToken)) -and -not [string]::IsNullOrWhiteSpace($ConnectionUrl)) {
+    if ($hostProxy -and -not [string]::IsNullOrWhiteSpace($ConnectionUrl)) {
+        $tokenAttempted = $true
+        Write-RnwoodWorkspaceStatus -State 'connecting'
+        try {
+            Write-Host 'Connecting...' -ForegroundColor Gray
+            $clientAssembly = Join-Path (Split-Path -Parent $ModulePath) 'hostproxy\Rnwood.Dataverse.Data.PowerShell.HostProxy.Client.dll'
+            Add-Type -Path $clientAssembly -ErrorAction Stop
+            $connection = [Rnwood.Dataverse.Data.PowerShell.HostProxy.Client.HostProxyConnectionFactory]::Create(
+                $ConnectionUrl,
+                $ConnectionName,
+                $hostProxyUrl,
+                $hostProxyToken,
+                'primary')
+            $connection | Set-DataverseConnectionAsDefault -ErrorAction Stop
+            Write-RnwoodWorkspaceStatus -State 'connected' -Connection $connection
+            Write-Host 'OK' -ForegroundColor Green
+        }
+        catch {
+            Write-RnwoodWorkspaceStatus -State 'error' -ErrorText $_.Exception.Message
+            Write-Host "ToolBox connection API sign-in failed: $($_.Exception.ToString())" -ForegroundColor Red
+        }
+    }
+    elseif ((-not [string]::IsNullOrWhiteSpace($accessToken)) -and -not [string]::IsNullOrWhiteSpace($ConnectionUrl)) {
         $tokenAttempted = $true
         Write-RnwoodWorkspaceStatus -State 'connecting'
         try {

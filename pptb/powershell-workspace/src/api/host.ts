@@ -61,6 +61,68 @@ function requireApi(): ToolBoxAPI.API {
     return api;
 }
 
+interface HostBatchRequest {
+    method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+    url: string;
+    headers?: Record<string, string>;
+    body?: string;
+    contentId?: string;
+    changesetId?: string;
+}
+
+interface HostBatchParams {
+    target?: DataverseAPI.ConnectionTarget;
+    requests?: HostBatchRequest[];
+    continueOnError?: boolean;
+    headers?: Record<string, string>;
+}
+
+async function executeBatchInHost(params: HostBatchParams): Promise<unknown[]> {
+    const requests = (params.requests ?? []).map((request) => ({
+        method: request.method,
+        url: request.url,
+        headers: request.headers ?? undefined,
+        body: request.body,
+        contentId: request.contentId,
+        changesetId: request.changesetId,
+    }));
+
+    console.log("host dataverse batch", params.target ?? "primary", requests.map((request) => `${request.method} ${request.url}`));
+
+    const headers = { ...(params.headers ?? {}) };
+    if (params.continueOnError && requests.length > 1) {
+        const preferKey = Object.keys(headers).find((key) => key.toLowerCase() === "prefer") ?? "Prefer";
+        headers[preferKey] = headers[preferKey] ? `${headers[preferKey]},odata.continue-on-error` : "odata.continue-on-error";
+    }
+
+    try {
+        const results = await window.dataverseAPI.executeBatch(requests, params.target ?? "primary", headers);
+        return results.map((result) => ({
+            contentId: result.contentId,
+            status: result.status,
+            statusText: result.statusText,
+            headers: result.headers ?? {},
+            batchHeaders: result.batchHeaders ?? {},
+            body:
+                result.body === undefined
+                    ? undefined
+                    : typeof result.body === "string"
+                      ? result.body
+                      : JSON.stringify(result.body),
+        }));
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return requests.map((request) => ({
+            contentId: request.contentId,
+            status: 500,
+            statusText: "Internal Server Error",
+            headers: {},
+            batchHeaders: {},
+            body: JSON.stringify({ error: { code: "", message } }),
+        }));
+    }
+}
+
 export function createHost(): Host {
     const kind = detectKind();
     const isAvailable = typeof window.toolboxAPI !== "undefined";
@@ -155,7 +217,11 @@ export function createHost(): Host {
             return () => api.events.off(listener);
         },
         async connectWorker() {
-            const session = await requireApi().workers.connect("workspace", {});
+            const session = await requireApi().workers.connect("workspace", {
+                requests: {
+                    "dataverse/executeBatch": async (params: unknown) => executeBatchInHost(params as HostBatchParams),
+                },
+            });
             await session.ready;
             return session;
         },

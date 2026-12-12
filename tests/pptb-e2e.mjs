@@ -70,6 +70,18 @@ const manifest = {
 };
 fs.writeFileSync(path.join(userData, "tools", "manifest.json"), JSON.stringify(manifest, null, 2));
 
+// The host-API transport sends standard Dataverse headers such as Prefer. Power Platform
+// ToolBox asks the user to approve headers once before passing them through, so record the
+// same grant the dialog would persist for this tool.
+const settingsPath = path.join(userData, "user-settings.json");
+const settings = fs.existsSync(settingsPath) ? JSON.parse(fs.readFileSync(settingsPath, "utf8")) : {};
+settings.dataverseHeaderConsents = settings.dataverseHeaderConsents || {};
+settings.dataverseHeaderConsents["local-alm4dataverse-powershell-scripting-workspace"] = {
+    status: "granted",
+    grantedAt: new Date().toISOString(),
+};
+fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+
 const electronPath = path.join(desktopApp, "node_modules", "electron", "dist", "electron.exe");
 const app = await electron.launch({
     executablePath: fs.existsSync(electronPath) ? electronPath : undefined,
@@ -207,6 +219,26 @@ const clickButton = async (text) =>
         return false;
     })()`);
 console.log("tool body:", (await readBody()).slice(0, 4000));
+
+if (process.env.PPTB_E2E_TRANSPORT === "hostApi") {
+    const selected = await evalInView(`(() => {
+        const label = [...document.querySelectorAll('label')].find((element) => (element.textContent || '').includes('Use the ToolBox connection API only'));
+        const input = label?.querySelector('input');
+        if (input) { input.click(); return input.checked; }
+        return false;
+    })()`);
+    console.log("host api transport selected:", selected);
+    await page.waitForTimeout(500);
+} else {
+    const selected = await evalInView(`(() => {
+        const label = [...document.querySelectorAll('label')].find((element) => (element.textContent || '').includes('Use the ToolBox access token'));
+        const input = label?.querySelector('input');
+        if (input) { input.click(); return input.checked; }
+        return false;
+    })()`);
+    console.log("token transport selected:", selected);
+    await page.waitForTimeout(500);
+}
 
 if (process.env.PPTB_E2E_STOP_AT_PREPARE) {
     const holdMs = Number(process.env.PPTB_E2E_HOLD_MS ?? 0);
@@ -470,12 +502,19 @@ if (process.env.PPTB_E2E_TERMINAL_COMMAND) {
             }
             const textarea = document.querySelector(".xterm-helper-textarea");
             if (!textarea) return "no-textarea";
+            // Wait for the bootstrap to finish connecting before running the command; the
+            // console shows "OK" once the default connection is ready.
+            for (let attempt = 0; attempt < 360; attempt++) {
+                const rows = [...document.querySelectorAll(".xterm-rows > div")].map((row) => row.textContent);
+                if (rows.some((row) => row.trim() === "OK")) break;
+                await new Promise((resolve) => setTimeout(resolve, 500));
+            }
             textarea.focus();
             textarea.value = ${JSON.stringify("COMMAND")}.replace("COMMAND", ${JSON.stringify(command)}) + "\\r";
             textarea.dispatchEvent(new InputEvent("input", { bubbles: true, cancelable: true, inputType: "insertText", data: textarea.value }));
             await new Promise((resolve) => setTimeout(resolve, 500));
             textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-            await new Promise((resolve) => setTimeout(resolve, 10000));
+            await new Promise((resolve) => setTimeout(resolve, 15000));
             return [...document.querySelectorAll(".xterm-rows > div")].map((row) => row.textContent).filter(Boolean).slice(-25).join("\\n");
         })()`);
     }, { id: viewId, url: iframeSrc, command });

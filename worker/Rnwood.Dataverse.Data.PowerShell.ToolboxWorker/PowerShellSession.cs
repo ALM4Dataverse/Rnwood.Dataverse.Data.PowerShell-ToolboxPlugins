@@ -55,6 +55,9 @@ internal sealed class PowerShellSession : IAsyncDisposable
         string connectionUrl,
         string connectionName,
         string? accessToken,
+        bool hostProxy,
+        string? proxyBaseUrl,
+        string? proxyToken,
         string readyPath,
         int columns,
         int rows,
@@ -76,6 +79,12 @@ internal sealed class PowerShellSession : IAsyncDisposable
         environment["RNWOOD_CONNECTION_NAME"] = connectionName;
         environment["RNWOOD_WORKSPACE_DIR"] = workspaceDirectory;
         environment["RNWOOD_TERMINAL_READY_FILE"] = readyPath;
+        if (hostProxy)
+        {
+            environment["RNWOOD_PROXY"] = "1";
+            environment["RNWOOD_PROXY_URL"] = proxyBaseUrl ?? "";
+            environment["RNWOOD_PROXY_TOKEN"] = proxyToken ?? "";
+        }
         if (!String.IsNullOrEmpty(accessToken))
         {
             // Each console is created against the connection that is current at the

@@ -23,7 +23,17 @@ internal sealed class CompletionHost : IAsyncDisposable
 
     public event Action<string>? Diagnostic;
 
-    public async Task StartAsync(string pwshPath, string scriptPath, string modulePath, string? connectionUrl, string? accessToken, CancellationToken cancellationToken)
+    public async Task StartAsync(
+        string pwshPath,
+        string scriptPath,
+        string modulePath,
+        string? connectionUrl,
+        string? connectionName,
+        string? accessToken,
+        bool hostProxy,
+        string? proxyBaseUrl,
+        string? proxyToken,
+        CancellationToken cancellationToken)
     {
         if (_process != null)
             return;
@@ -55,8 +65,18 @@ internal sealed class CompletionHost : IAsyncDisposable
         if (!String.IsNullOrWhiteSpace(connectionUrl))
             startInfo.Environment["RNDWOOD_WORKSPACE_CONNECTION_URL"] = connectionUrl;
 
+        if (!String.IsNullOrWhiteSpace(connectionName))
+            startInfo.Environment["RNDWOOD_CONNECTION_NAME"] = connectionName;
+
         if (!String.IsNullOrWhiteSpace(accessToken))
             startInfo.Environment["RNDWOOD_WORKSPACE_ACCESS_TOKEN"] = accessToken;
+
+        if (hostProxy)
+        {
+            startInfo.Environment["RNDWOOD_PROXY"] = "1";
+            startInfo.Environment["RNDWOOD_PROXY_URL"] = proxyBaseUrl ?? "";
+            startInfo.Environment["RNDWOOD_PROXY_TOKEN"] = proxyToken ?? "";
+        }
 
         _process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
         _process.ErrorDataReceived += (_, args) =>
@@ -105,7 +125,14 @@ internal sealed class CompletionHost : IAsyncDisposable
     public Task<JObject> CompleteAsync(string script, int cursor, CancellationToken cancellationToken)
         => RequestAsync("complete", new Dictionary<string, object?> { ["script"] = script, ["cursor"] = cursor }, TimeSpan.FromSeconds(30), cancellationToken);
 
-    public async Task SetConnectionAsync(string connectionUrl, string? accessToken, CancellationToken cancellationToken)
+    public async Task SetConnectionAsync(
+        string connectionUrl,
+        string connectionName,
+        string? accessToken,
+        bool hostProxy,
+        string? proxyBaseUrl,
+        string? proxyToken,
+        CancellationToken cancellationToken)
     {
         if (State != "ready")
             return;
@@ -115,7 +142,11 @@ internal sealed class CompletionHost : IAsyncDisposable
             new Dictionary<string, object?>
             {
                 ["url"] = connectionUrl,
-                ["accessToken"] = accessToken
+                ["connectionName"] = connectionName,
+                ["accessToken"] = accessToken,
+                ["proxy"] = hostProxy,
+                ["proxyUrl"] = proxyBaseUrl,
+                ["proxyToken"] = proxyToken
             },
             TimeSpan.FromSeconds(60),
             cancellationToken).ConfigureAwait(false);

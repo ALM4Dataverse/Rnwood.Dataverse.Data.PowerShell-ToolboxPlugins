@@ -107,8 +107,8 @@ for a normal marketplace installation.
 
 ## Access token hand-off
 
-Both hosts give the worker a Dataverse access token; the worker never exposes it over its loopback
-HTTP API.
+By default, both hosts give the worker a Dataverse access token; the worker never exposes it over its
+loopback HTTP API.
 
 - **Power Platform ToolBox**: the tool calls `toolboxAPI.connections.getAccessToken("primary")`. The
   preload bridge resolves the tool's primary connection id, invokes the main-process
@@ -125,6 +125,32 @@ The worker keeps the token in memory and gives it to each new console through
 consoles keep the session they started with. The completion host receives the current token at
 startup and through a private stdin message when the connection changes. No token file is written,
 and `/api/status` only reports `tokenProvided`.
+
+### ToolBox connection API transport
+
+Power Platform ToolBox also offers a token-free path. Choose **Use the ToolBox connection API only**
+on the start screen (the choice is remembered per browser profile). The worker then starts with
+`transport: "hostApi"`:
+
+1. `powershell-workspace` registers a `dataverse/executeBatch` request handler on the worker JSON-RPC
+   session. The handler calls `window.dataverseAPI.executeBatch` with the tool's primary connection
+   and returns the multipart results.
+2. The worker's `HostProxy` project translates SDK requests into Dataverse Web API batches using the
+   same translator as SQL4CDS's Power Platform ToolBox integration. Requests are independent, so
+   `executeBatch` can run them in parallel.
+3. Each console and the completion host loads only the thin `HostProxy.Client` assembly from the
+   module's `hostproxy/` folder. Its `IOrganizationService` forwards SDK requests as DataContract
+   payloads to the worker's `/api/host/sdk` endpoint and creates a real `ServiceClient` around it, so
+   module cmdlets see the usual connection object.
+4. `HostProxySerialization` uses `DataContractSerializer` rather than JSON so Guids, dates, enums and
+   entity attribute types survive the process boundary.
+
+Power Platform ToolBox asks the user to approve Dataverse headers (for example `Prefer`) once per
+tool; without that approval the first batch times out. The transport only applies to the ToolBox
+host. XrmToolBox always uses the access-token path. Because ToolBox exposes one connection per tool,
+changing the active connection in this mode restarts the workspace rather than leaving older consoles
+pointed at the new environment.
+
 
 ## Notes
 

@@ -10,6 +10,7 @@ internal sealed class WorkspaceStartRequest
     public string? ConnectionName { get; set; }
     public string? ConnectionId { get; set; }
     public int ConnectionSlot { get; set; }
+    public string? Transport { get; set; }
 }
 
 internal sealed class WorkspaceStartResult
@@ -63,7 +64,7 @@ internal sealed class WorkerMethods : IDisposable
     }
 
     [JsonRpcMethod("workspace/start")]
-    public async Task<WorkspaceStartResult> StartAsync(string connectionUrl, string? connectionName, string? connectionId, int connectionSlot, string? accessToken = null)
+    public async Task<WorkspaceStartResult> StartAsync(string connectionUrl, string? connectionName, string? connectionId, int connectionSlot, string? accessToken = null, string? transport = null)
     {
         // XrmToolBox can open the tool before the user selects a connection. Start the
         // workspace without a connection in that case; the host restarts it with the URL
@@ -76,6 +77,10 @@ internal sealed class WorkerMethods : IDisposable
                 throw new ArgumentException("The Dataverse connection URL must be an absolute HTTP or HTTPS URL.", nameof(connectionUrl));
         }
 
+        var hostProxy = String.Equals(transport, "hostApi", StringComparison.OrdinalIgnoreCase);
+        if (hostProxy && String.IsNullOrWhiteSpace(connectionUrl))
+            throw new ArgumentException("The ToolBox connection API transport requires a connection URL.", nameof(connectionUrl));
+
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -87,12 +92,21 @@ internal sealed class WorkerMethods : IDisposable
                 ? (uri?.Host ?? "XrmToolBox")
                 : connectionName;
 
+            Func<JObject, CancellationToken, Task<JToken>>? hostBatchInvoker = null;
+            if (hostProxy)
+            {
+                hostBatchInvoker = async (payload, cancellationToken) =>
+                    await _rpc.InvokeWithParameterObjectAsync<JToken>("dataverse/executeBatch", payload, cancellationToken).ConfigureAwait(false);
+            }
+
             _host = new WorkspaceHost(
                 trimmedUrl,
                 resolvedName,
                 connectionId,
                 Math.Clamp(connectionSlot, 0, 9),
-                accessToken);
+                accessToken,
+                hostProxy,
+                hostBatchInvoker);
 
             await _host.StartAsync().ConfigureAwait(false);
 
@@ -122,7 +136,7 @@ internal sealed class WorkerMethods : IDisposable
     }
 
     [JsonRpcMethod("workspace/setConnection")]
-    public async Task<WorkspaceConnectionResult> SetConnectionAsync(string connectionUrl, string? connectionName, string? connectionId, string? accessToken = null, CancellationToken cancellationToken = default)
+    public async Task<WorkspaceConnectionResult> SetConnectionAsync(string connectionUrl, string? connectionName, string? connectionId, string? accessToken = null, string? transport = null, CancellationToken cancellationToken = default)
     {
         if (!Uri.TryCreate(connectionUrl, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
@@ -137,6 +151,8 @@ internal sealed class WorkerMethods : IDisposable
             if (_host == null)
                 throw new InvalidOperationException("The workspace is not running.");
 
+            // The transport is chosen when the workspace starts. Ignore a stale value from
+            // the UI rather than mixing a token into a host-API workspace or vice versa.
             await _host.SetConnectionAsync(trimmedUrl, resolvedName, connectionId, accessToken, cancellationToken).ConfigureAwait(false);
 
             return new WorkspaceConnectionResult

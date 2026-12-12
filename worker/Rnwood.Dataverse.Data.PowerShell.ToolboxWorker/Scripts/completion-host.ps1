@@ -11,9 +11,17 @@ $InformationPreference = 'SilentlyContinue'
 # rather than the command line so the access token is not visible in the
 # process list. Take a copy and remove the secret from the environment.
 $connectionUrl = [string]$env:RNDWOOD_WORKSPACE_CONNECTION_URL
+$connectionName = [string]$env:RNDWOOD_CONNECTION_NAME
 $accessToken = [string]$env:RNDWOOD_WORKSPACE_ACCESS_TOKEN
+$hostProxy = $env:RNDWOOD_PROXY -eq '1'
+$hostProxyUrl = [string]$env:RNDWOOD_PROXY_URL
+$hostProxyToken = [string]$env:RNDWOOD_PROXY_TOKEN
 Remove-Item Env:\RNDWOOD_WORKSPACE_CONNECTION_URL -ErrorAction SilentlyContinue
+Remove-Item Env:\RNDWOOD_CONNECTION_NAME -ErrorAction SilentlyContinue
 Remove-Item Env:\RNDWOOD_WORKSPACE_ACCESS_TOKEN -ErrorAction SilentlyContinue
+Remove-Item Env:\RNDWOOD_PROXY -ErrorAction SilentlyContinue
+Remove-Item Env:\RNDWOOD_PROXY_URL -ErrorAction SilentlyContinue
+Remove-Item Env:\RNDWOOD_PROXY_TOKEN -ErrorAction SilentlyContinue
 
 try {
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -45,6 +53,24 @@ function Convert-HelpText {
     }
 }
 
+function Connect-HostProxy {
+    param(
+        [string]$Url,
+        [string]$Name,
+        [string]$WorkerUrl,
+        [string]$WorkerToken
+    )
+    $clientAssembly = Join-Path (Split-Path -Parent $ModulePath) 'hostproxy\Rnwood.Dataverse.Data.PowerShell.HostProxy.Client.dll'
+    Add-Type -Path $clientAssembly -ErrorAction Stop
+    $connection = [Rnwood.Dataverse.Data.PowerShell.HostProxy.Client.HostProxyConnectionFactory]::Create(
+        $Url,
+        $Name,
+        $WorkerUrl,
+        $WorkerToken,
+        'primary')
+    $connection | Set-DataverseConnectionAsDefault -ErrorAction Stop
+}
+
 try {
     $null = Import-Module $ModulePath -ErrorAction Stop -WarningAction SilentlyContinue 6>$null
     $module = Get-Module -Name 'Rnwood.Dataverse.Data.PowerShell' | Select-Object -First 1
@@ -59,7 +85,16 @@ catch {
 # process. Establish the same host connection as the terminal so those
 # completers can query metadata instead of returning nothing.
 $connected = $false
-if (-not [string]::IsNullOrWhiteSpace($connectionUrl) -and -not [string]::IsNullOrWhiteSpace($accessToken)) {
+if ($hostProxy -and -not [string]::IsNullOrWhiteSpace($connectionUrl)) {
+    try {
+        Connect-HostProxy -Url $connectionUrl -Name $connectionName -WorkerUrl $hostProxyUrl -WorkerToken $hostProxyToken
+        $connected = $true
+    }
+    catch {
+        [Console]::Error.WriteLine("Completion host could not connect through ToolBox: $($_.Exception.Message)")
+    }
+}
+elseif (-not [string]::IsNullOrWhiteSpace($connectionUrl) -and -not [string]::IsNullOrWhiteSpace($accessToken)) {
     try {
         $script:WorkspaceAccessToken = $accessToken
         $null = Get-DataverseConnection -Url $connectionUrl -AccessToken { $script:WorkspaceAccessToken } -SetAsDefault -ErrorAction Stop
@@ -127,7 +162,12 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             'connect' {
                 $url = [string]$request.url
                 $token = [string]$request.accessToken
-                if ([string]::IsNullOrWhiteSpace($url) -or [string]::IsNullOrWhiteSpace($token)) {
+                $proxy = [bool]$request.proxy
+                if ($proxy -and -not [string]::IsNullOrWhiteSpace($url)) {
+                    Connect-HostProxy -Url $url -Name ([string]$request.connectionName) -WorkerUrl ([string]$request.proxyUrl) -WorkerToken ([string]$request.proxyToken)
+                    Send-Response @{ id = $request.id; ok = $true; connected = $true }
+                }
+                elseif ([string]::IsNullOrWhiteSpace($url) -or [string]::IsNullOrWhiteSpace($token)) {
                     Send-Response @{ id = $request.id; ok = $true; connected = $false }
                 }
                 else {

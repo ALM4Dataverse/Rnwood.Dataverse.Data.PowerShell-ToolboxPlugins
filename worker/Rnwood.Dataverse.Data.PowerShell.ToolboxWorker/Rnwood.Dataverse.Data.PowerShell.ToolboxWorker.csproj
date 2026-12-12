@@ -28,7 +28,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\shared\Rnwood.Dataverse.Data.PowerShell.HostProxyShared\HostProxySerialization.cs" Link="HostProxy\HostProxySerialization.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\shared\Rnwood.Dataverse.Data.PowerShell.ScriptGallery\Rnwood.Dataverse.Data.PowerShell.ScriptGallery.csproj" />
+    <ProjectReference Include="..\Rnwood.Dataverse.Data.PowerShell.HostProxy\Rnwood.Dataverse.Data.PowerShell.HostProxy.csproj" />
   </ItemGroup>
 
   <ItemGroup>

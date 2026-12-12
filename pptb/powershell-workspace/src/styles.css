@@ -259,6 +259,30 @@ button:disabled {
     gap: 2px;
 }
 
+.transport-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.transport-option + .transport-option {
+    margin-top: 8px;
+}
+
+.transport-option input {
+    margin-top: 3px;
+}
+
+.transport-option > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
 .connection-card {
     display: flex;
     align-items: center;

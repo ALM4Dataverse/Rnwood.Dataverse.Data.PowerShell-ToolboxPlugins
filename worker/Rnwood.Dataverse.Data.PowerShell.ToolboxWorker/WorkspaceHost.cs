@@ -1,10 +1,15 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.WebSockets;
+using System.Runtime.Serialization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MarkMpn.Sql4Cds.LanguageServer.Pptb;
+using Microsoft.Xrm.Sdk;
+using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
 using Rnwood.Dataverse.Data.PowerShell.ScriptGallery;
 
 namespace Rnwood.Dataverse.Data.PowerShell.ToolboxWorker;
@@ -23,6 +28,9 @@ internal sealed class WorkspaceHost : IAsyncDisposable
     private string? _connectionId;
     private readonly int _connectionSlot;
     private string? _accessToken;
+    private readonly bool _hostProxy;
+    private readonly Func<JObject, CancellationToken, Task<JToken>>? _hostBatchInvoker;
+    private PptbOrganizationService? _hostProxyService;
     private readonly WorkspacePaths _paths = new();
     private readonly ConcurrentDictionary<string, PowerShellSession> _sessions = new();
     private readonly CompletionHost _completion = new();
@@ -40,18 +48,23 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         string connectionName,
         string? connectionId,
         int connectionSlot,
-        string? accessToken = null)
+        string? accessToken = null,
+        bool hostProxy = false,
+        Func<JObject, CancellationToken, Task<JToken>>? hostBatchInvoker = null)
     {
         _connectionUrl = connectionUrl;
         _connectionName = connectionName;
         _connectionId = connectionId;
         _connectionSlot = connectionSlot;
         _accessToken = accessToken;
+        _hostProxy = hostProxy;
+        _hostBatchInvoker = hostBatchInvoker;
     }
 
     public string State { get; private set; } = "starting";
     public string? Error { get; private set; }
     public string Url { get; private set; } = "";
+    public string ProxyBaseUrl { get; private set; } = "";
     public int Port { get; private set; }
     public string WorkspaceDirectory => _paths.WorkspaceDirectory;
     public string HandshakePath => _paths.HandshakePath;
@@ -82,17 +95,47 @@ internal sealed class WorkspaceHost : IAsyncDisposable
             _accessToken = accessToken;
         }
 
+        EnsureHostProxyService();
+
         if (_completion.State == "ready")
         {
             try
             {
-                await _completion.SetConnectionAsync(url, accessToken, cancellationToken).ConfigureAwait(false);
+                await _completion.SetConnectionAsync(url, connectionName, accessToken, _hostProxy, ProxyBaseUrl, _token, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"PowerShell completion host could not switch connection: {ex.Message}");
             }
         }
+    }
+
+    private void LogHostProxy(string message)
+    {
+        try
+        {
+            File.AppendAllText(
+                Path.Combine(_paths.WorkspaceDirectory, "hostproxy.log"),
+                $"{DateTimeOffset.UtcNow:o} {message}{Environment.NewLine}");
+        }
+        catch
+        {
+        }
+    }
+
+    private void EnsureHostProxyService()
+    {
+        if (!_hostProxy)
+        {
+            return;
+        }
+
+        if (_hostBatchInvoker == null)
+        {
+            throw new InvalidOperationException("The ToolBox host API transport was selected but no host request channel is available.");
+        }
+
+        _hostProxyService = HostProxyServiceFactory.Create(_connectionUrl, _connectionName, "primary", _hostBatchInvoker);
     }
 
     public async Task StartAsync()
@@ -110,6 +153,8 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         {
             File.Delete(_paths.AccessTokenPath);
         }
+
+        EnsureHostProxyService();
 
         ExtractResource("Scripts.bootstrap.ps1", _paths.BootstrapPath);
         var completionScript = Path.Combine(_paths.WorkspaceDirectory, "completion-host.ps1");
@@ -134,6 +179,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         }
 
         Url = $"http://{authority}:{Port}/?token={Uri.EscapeDataString(_token)}";
+        ProxyBaseUrl = $"http://{authority}:{Port}";
         State = "running";
         Error = null;
 
@@ -150,14 +196,14 @@ internal sealed class WorkspaceHost : IAsyncDisposable
         try
         {
             var snapshot = GetCurrentConnection();
-            await _completion.StartAsync(pwsh, completionScript, _paths.ModuleManifest, snapshot.Url, snapshot.Token, cancellationToken).ConfigureAwait(false);
+            await _completion.StartAsync(pwsh, completionScript, _paths.ModuleManifest, snapshot.Url, snapshot.Name, snapshot.Token, _hostProxy, ProxyBaseUrl, _token, cancellationToken).ConfigureAwait(false);
 
             // A connection switch may have arrived while the helper was starting.
             var latest = GetCurrentConnection();
             if (!String.Equals(latest.Url, snapshot.Url, StringComparison.OrdinalIgnoreCase) ||
                 !String.Equals(latest.Token, snapshot.Token, StringComparison.Ordinal))
             {
-                await _completion.SetConnectionAsync(latest.Url, latest.Token, cancellationToken).ConfigureAwait(false);
+                await _completion.SetConnectionAsync(latest.Url, latest.Name, latest.Token, _hostProxy, ProxyBaseUrl, _token, cancellationToken).ConfigureAwait(false);
             }
 
             Console.Error.WriteLine($"PowerShell completion host ready (module {_completion.ModuleVersion}).");
@@ -367,6 +413,50 @@ internal sealed class WorkspaceHost : IAsyncDisposable
             return;
         }
 
+        if (path.Equals("/api/host/sdk", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "POST")
+        {
+            if (!_hostProxy || _hostProxyService == null)
+            {
+                await WriteJsonAsync(response, 404, new { error = "The ToolBox host API transport is not enabled." }).ConfigureAwait(false);
+                return;
+            }
+
+            var body = await ReadBodyBytesAsync(request, cancellationToken).ConfigureAwait(false);
+            if (body == null || body.Length == 0)
+            {
+                await WriteJsonAsync(response, 400, new { error = "An SDK request is required." }).ConfigureAwait(false);
+                return;
+            }
+
+            try
+            {
+                OrganizationRequest? sdkRequest;
+                try
+                {
+                    sdkRequest = Rnwood.Dataverse.Data.PowerShell.HostProxy.Shared.HostProxySerialization.DeserializeRequest(body);
+                }
+                catch (SerializationException)
+                {
+                    sdkRequest = null;
+                }
+                if (sdkRequest == null)
+                {
+                    await WriteJsonAsync(response, 400, new { error = "The SDK request could not be read." }).ConfigureAwait(false);
+                    return;
+                }
+
+                var sdkResponse = await Task.Run(() => _hostProxyService.Execute(sdkRequest), cancellationToken).ConfigureAwait(false);
+                await WriteBytesAsync(response, 200, Rnwood.Dataverse.Data.PowerShell.HostProxy.Shared.HostProxySerialization.SerializeResponse(sdkResponse), "application/octet-stream").ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                LogHostProxy("SDK error: " + ex);
+                var json = Newtonsoft.Json.JsonConvert.SerializeObject(new { error = ex.Message });
+                await WriteTextAsync(response, 500, json, "application/json; charset=utf-8").ConfigureAwait(false);
+            }
+            return;
+        }
+
         if (path.Equals("/api/help/commands", StringComparison.OrdinalIgnoreCase) && request.HttpMethod == "GET")
         {
             try
@@ -545,6 +635,9 @@ internal sealed class WorkspaceHost : IAsyncDisposable
             current.Url,
             current.Name,
             current.Token,
+            _hostProxy,
+            ProxyBaseUrl,
+            _token,
             readyPath,
             columns,
             rows,
@@ -978,6 +1071,25 @@ internal sealed class WorkspaceHost : IAsyncDisposable
 
         using var reader = new StreamReader(request.InputStream, request.ContentEncoding ?? Encoding.UTF8);
         return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<byte[]?> ReadBodyBytesAsync(HttpListenerRequest request, CancellationToken cancellationToken)
+    {
+        if (!request.HasEntityBody)
+            return null;
+
+        using var stream = new MemoryStream();
+        await request.InputStream.CopyToAsync(stream, cancellationToken).ConfigureAwait(false);
+        return stream.ToArray();
+    }
+
+    private static async Task WriteBytesAsync(HttpListenerResponse response, int status, byte[] bytes, string contentType)
+    {
+        response.StatusCode = status;
+        response.ContentType = contentType;
+        response.ContentLength64 = bytes.Length;
+        await response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
+        response.Close();
     }
 
     private static async Task WriteJsonAsync(HttpListenerResponse response, int status, object value)

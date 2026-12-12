@@ -147,6 +147,15 @@ Get-ChildItem -Path $moduleOutput -Recurse -File -Include *.pdb | Remove-Item -F
 $testData = Join-Path $moduleOutput "TestData"
 if (Test-Path $testData) { Remove-Item -Recurse -Force $testData }
 
+Write-Step "Building the ToolBox host-proxy client"
+$hostProxyClientProject = Join-Path $root "worker/Rnwood.Dataverse.Data.PowerShell.HostProxy.Client/Rnwood.Dataverse.Data.PowerShell.HostProxy.Client.csproj"
+$hostProxyClientOutput = Join-Path $root "worker/Rnwood.Dataverse.Data.PowerShell.HostProxy.Client/bin/Release/net8.0"
+dotnet build $hostProxyClientProject -c Release -f net8.0 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "The ToolBox host-proxy client build failed with exit code $LASTEXITCODE." }
+$hostProxyClientDir = Join-Path $moduleOutput "hostproxy"
+New-Item -ItemType Directory -Force -Path $hostProxyClientDir | Out-Null
+Copy-Item (Join-Path $hostProxyClientOutput "Rnwood.Dataverse.Data.PowerShell.HostProxy.Client.dll") $hostProxyClientDir -Force
+
 $manifest = Join-Path $moduleOutput "Rnwood.Dataverse.Data.PowerShell.psd1"
 if (-not (Test-Path $manifest)) {
     throw "The module payload is missing Rnwood.Dataverse.Data.PowerShell.psd1."

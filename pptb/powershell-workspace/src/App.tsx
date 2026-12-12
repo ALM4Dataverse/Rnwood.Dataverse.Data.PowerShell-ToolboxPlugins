@@ -68,6 +68,13 @@ export default function App() {
     const host = useMemo(createHost, []);
     const [theme, setTheme] = useState<Theme>("light");
     const [phase, setPhase] = useState<Phase>("prepare");
+    const [transport, setTransport] = useState<"token" | "hostApi">(() => {
+        try {
+            return window.localStorage.getItem("rnwood.transport") === "hostApi" ? "hostApi" : "token";
+        } catch {
+            return "token";
+        }
+    });
     const [connections, setConnections] = useState<HostConnection[]>([]);
     const [connection, setConnection] = useState<HostConnection | null>(null);
     const [startMessage, setStartMessage] = useState("Starting the workspace…");
@@ -88,6 +95,14 @@ export default function App() {
             );
         }
     }, [theme]);
+
+    useEffect(() => {
+        try {
+            window.localStorage.setItem("rnwood.transport", transport);
+        } catch {
+            // Ignore storage failures.
+        }
+    }, [transport]);
 
     useEffect(() => {
         let cancelled = false;
@@ -125,6 +140,7 @@ export default function App() {
     const phaseRef = useRef<Phase>("prepare");
     phaseRef.current = phase;
     const switchingRef = useRef(false);
+    const restartRef = useRef<(next: HostConnection) => Promise<void>>(async () => undefined);
 
     const switchConnection = useCallback(async () => {
         if (!host.isAvailable) {
@@ -155,6 +171,19 @@ export default function App() {
         }
         switchingRef.current = true;
         try {
+            const useHostApi = transport === "hostApi";
+            if (useHostApi) {
+                // ToolBox exposes one connection to the tool, so every console would
+                // silently start using the new environment. Restart instead of mixing them.
+                await host.notify({
+                    title: "Workspace restarting",
+                    body: `The ToolBox connection API applies to all consoles, so the workspace is restarting against ${active.name}.`,
+                    type: "info",
+                }).catch(() => undefined);
+                await restartRef.current(active);
+                return;
+            }
+
             const accessToken = await host.getAccessToken(active.id).catch(() => null);
             if (host.supportsAccessToken() && !accessToken) {
                 await host.notify({
@@ -170,6 +199,7 @@ export default function App() {
                 connectionName: active.name,
                 connectionId: active.id,
                 accessToken,
+                transport: "token",
             });
             setConnection(active);
         } catch (switchError) {
@@ -177,7 +207,7 @@ export default function App() {
         } finally {
             switchingRef.current = false;
         }
-    }, [host]);
+    }, [host, transport]);
 
     useEffect(() => {
         if (!host.isAvailable) {
@@ -253,8 +283,9 @@ export default function App() {
         };
     }, []);
 
-    const startWorkspace = useCallback(async () => {
-        if (!connection) {
+    const startWorkspace = useCallback(async (nextConnection?: HostConnection) => {
+        const target = nextConnection ?? connection;
+        if (!target) {
             setError("Select a Dataverse connection in Power Platform ToolBox, then try again.");
             return;
         }
@@ -270,23 +301,26 @@ export default function App() {
             sessionRef.current = session;
 
             setStartMessage("Starting the PowerShell workspace…");
-            // Reuse the MSAL session PPTB already established. This is the only clean
-            // hand-off: proxying operations back to PPTB would serialize the worker and
-            // would not cover the full SDK/REST surface the PowerShell module exposes.
-            const accessToken = await host.getAccessToken(connection.id).catch(() => null);
-            if (host.supportsAccessToken() && !accessToken) {
-                await session.dispose().catch(() => undefined);
-                sessionRef.current = null;
-                setError("Sign in to this connection in Power Platform ToolBox, then start the workspace again. The worker reuses the Power Platform ToolBox session.");
-                setPhase("error");
-                return;
+            const useHostApi = transport === "hostApi";
+            let accessToken: string | null = null;
+            if (!useHostApi) {
+                // Reuse the MSAL session PPTB already established.
+                accessToken = await host.getAccessToken(target.id).catch(() => null);
+                if (host.supportsAccessToken() && !accessToken) {
+                    await session.dispose().catch(() => undefined);
+                    sessionRef.current = null;
+                    setError("Sign in to this connection in Power Platform ToolBox, then start the workspace again. The worker reuses the Power Platform ToolBox session.");
+                    setPhase("error");
+                    return;
+                }
             }
             const result = await session.request<WorkspaceStartResult>("workspace/start", {
-                connectionUrl: connection.url,
-                connectionName: connection.name,
-                connectionId: connection.id,
+                connectionUrl: target.url,
+                connectionName: target.name,
+                connectionId: target.id,
                 connectionSlot: 0,
                 accessToken,
+                transport: useHostApi ? "hostApi" : "token",
             });
 
             setStartMessage("Waiting for the workspace to become ready…");
@@ -321,7 +355,13 @@ export default function App() {
                 // Ignore.
             }
         }
-    }, [connection, host, theme]);
+    }, [connection, host, theme, transport]);
+
+    restartRef.current = async (next) => {
+        await stopWorkspace("prepare");
+        setConnection(next);
+        await startWorkspace(next);
+    };
 
     const toggleTheme = useCallback(() => {
         setTheme((current) => (current === "dark" ? "light" : "dark"));
@@ -431,6 +471,45 @@ export default function App() {
                                         </p>
                                         <p className="muted small">If Microsoft requires consent or MFA, a browser window opens once.</p>
                                     </div>
+                                </div>
+
+                                <div className="form-section">
+                                    <div className="section-heading">
+                                        <div>
+                                            <h2>Data access</h2>
+                                            <p className="muted small">How the workspace reaches Dataverse.</p>
+                                        </div>
+                                    </div>
+                                    <label className="transport-option">
+                                        <input
+                                            type="radio"
+                                            name="transport"
+                                            checked={transport === "token"}
+                                            onChange={() => setTransport("token")}
+                                        />
+                                        <span>
+                                            <strong>Use the ToolBox access token</strong>
+                                            <span className="muted small">
+                                                The worker reuses your signed-in ToolBox session directly.
+                                            </span>
+                                        </span>
+                                    </label>
+                                    <label className="transport-option">
+                                        <input
+                                            type="radio"
+                                            name="transport"
+                                            checked={transport === "hostApi"}
+                                            onChange={() => setTransport("hostApi")}
+                                        />
+                                        <span>
+                                            <strong>Use the ToolBox connection API only</strong>
+                                            <span className="muted small">
+                                                The worker never receives a token. Dataverse requests are translated and executed
+                                                by ToolBox, with parallel batches. Because ToolBox exposes one connection to the
+                                                tool, changing the active connection restarts the workspace.
+                                            </span>
+                                        </span>
+                                    </label>
                                 </div>
 
                                 <div className="form-section">
