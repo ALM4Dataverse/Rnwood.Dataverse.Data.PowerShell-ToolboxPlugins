@@ -145,6 +145,13 @@ on the start screen (the choice is remembered per browser profile). The worker t
 4. `HostProxySerialization` uses `DataContractSerializer` rather than JSON so Guids, dates, enums and
    entity attribute types survive the process boundary.
 
+Two wire details matter when changing the handler:
+
+- Return only defined fields. The worker bridge validates JSON-RPC results and rejects objects with
+  explicit `undefined` properties, so omit optional fields (such as the body of a `204` response).
+- The Web API FetchXML endpoint expects object type codes for entity-name attributes. The worker
+  converts values such as `sdkmessagefilter.primaryobjecttypecode` from logical names before sending.
+
 Power Platform ToolBox asks the user to approve Dataverse headers (for example `Prefer`) once per
 tool; without that approval the first batch times out. The transport only applies to the ToolBox
 host. XrmToolBox always uses the access-token path. Because ToolBox exposes one connection per tool,
