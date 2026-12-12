@@ -10,18 +10,20 @@ internal sealed class PowerShellSession : IAsyncDisposable
     private readonly CancellationTokenSource _cancellation = new();
     private readonly Task _readTask;
 
-    private PowerShellSession(string id, string title, string connectionUrl, string connectionName, IPtyConnection pty)
+    private PowerShellSession(string id, string title, string connectionUrl, string connectionName, IPtyConnection pty, string readyPath)
     {
         Id = id;
         Title = title;
         ConnectionUrl = connectionUrl;
         ConnectionName = connectionName;
+        ReadyPath = readyPath;
         _pty = pty;
         Pid = pty.Pid;
         StartedAt = DateTimeOffset.UtcNow;
         _readTask = Task.Run(() => ReadLoopAsync(_cancellation.Token));
         pty.ProcessExited += (_, args) =>
         {
+            TryDeleteReadyFile();
             try
             {
                 Exited?.Invoke(args.ExitCode);
@@ -36,6 +38,7 @@ internal sealed class PowerShellSession : IAsyncDisposable
     public string Title { get; }
     public string ConnectionUrl { get; }
     public string ConnectionName { get; }
+    public string ReadyPath { get; }
     public int Pid { get; }
     public DateTimeOffset StartedAt { get; }
 
@@ -52,6 +55,7 @@ internal sealed class PowerShellSession : IAsyncDisposable
         string connectionUrl,
         string connectionName,
         string? accessToken,
+        string readyPath,
         int columns,
         int rows,
         CancellationToken cancellationToken)
@@ -71,6 +75,7 @@ internal sealed class PowerShellSession : IAsyncDisposable
         environment["RNWOOD_CONNECTION_URL"] = connectionUrl;
         environment["RNWOOD_CONNECTION_NAME"] = connectionName;
         environment["RNWOOD_WORKSPACE_DIR"] = workspaceDirectory;
+        environment["RNWOOD_TERMINAL_READY_FILE"] = readyPath;
         if (!String.IsNullOrEmpty(accessToken))
         {
             // Each console is created against the connection that is current at the
@@ -100,7 +105,7 @@ internal sealed class PowerShellSession : IAsyncDisposable
         };
 
         var pty = await PtyProvider.SpawnAsync(options, cancellationToken).ConfigureAwait(false);
-        return new PowerShellSession(id, title, connectionUrl, connectionName, pty);
+        return new PowerShellSession(id, title, connectionUrl, connectionName, pty, readyPath);
     }
 
     private async Task ReadLoopAsync(CancellationToken cancellationToken)
@@ -194,5 +199,18 @@ internal sealed class PowerShellSession : IAsyncDisposable
 
         _cancellation.Dispose();
         _writeLock.Dispose();
+        TryDeleteReadyFile();
+    }
+
+    private void TryDeleteReadyFile()
+    {
+        try
+        {
+            if (!String.IsNullOrWhiteSpace(ReadyPath))
+                File.Delete(ReadyPath);
+        }
+        catch
+        {
+        }
     }
 }

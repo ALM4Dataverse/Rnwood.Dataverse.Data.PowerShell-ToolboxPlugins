@@ -459,6 +459,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
                 }
 
                 var runPath = WriteRunScript(body.Script, body.ConfirmPreference);
+                await WaitForSessionReadyAsync(session, cancellationToken).ConfigureAwait(false);
                 var command = body.SendBlock
                     ? $"& '{runPath.Replace("'", "''")}'\r"
                     : $". '{runPath.Replace("'", "''")}'\r";
@@ -482,6 +483,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
                     return;
                 }
 
+                await WaitForSessionReadyAsync(session, cancellationToken).ConfigureAwait(false);
                 await session.WriteAsync(body.Command + "\r", cancellationToken).ConfigureAwait(false);
                 await WriteJsonAsync(response, 200, new { ok = true }).ConfigureAwait(false);
                 return;
@@ -506,6 +508,8 @@ internal sealed class WorkspaceHost : IAsyncDisposable
 
         var pwsh = PowerShellLocator.Locate();
         var current = GetCurrentConnection();
+        var readyPath = GetSessionReadyPath(id);
+        try { File.Delete(readyPath); } catch { }
         var session = await PowerShellSession.StartAsync(
             id,
             title,
@@ -516,6 +520,7 @@ internal sealed class WorkspaceHost : IAsyncDisposable
             current.Url,
             current.Name,
             current.Token,
+            readyPath,
             columns,
             rows,
             cancellationToken).ConfigureAwait(false);
@@ -835,6 +840,21 @@ internal sealed class WorkspaceHost : IAsyncDisposable
             ".ttf" => "font/ttf",
             _ => "application/octet-stream"
         };
+    }
+
+    private string GetSessionReadyPath(string id)
+    {
+        var safe = new string(id.Where(char.IsLetterOrDigit).ToArray());
+        return Path.Combine(_paths.WorkspaceDirectory, "sessions", $"ready-{safe}.ready");
+    }
+
+    private static async Task WaitForSessionReadyAsync(PowerShellSession session, CancellationToken cancellationToken)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (!File.Exists(session.ReadyPath) && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private string WriteRunScript(string script, string? confirmPreference)

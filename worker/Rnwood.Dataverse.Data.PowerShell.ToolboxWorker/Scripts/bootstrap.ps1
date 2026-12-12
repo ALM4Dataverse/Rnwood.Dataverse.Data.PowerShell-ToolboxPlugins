@@ -141,17 +141,9 @@ function Connect-DataverseWorkspace {
 
 Set-Alias -Name Connect-Workspace -Value Connect-DataverseWorkspace -Scope Global
 
-Write-Host ''
-Write-Host 'Dataverse PowerShell Scripting Workspace' -ForegroundColor Cyan
-Write-Host 'Rnwood.Dataverse.Data.PowerShell is loaded.' -ForegroundColor Gray
 if (-not [string]::IsNullOrWhiteSpace($ConnectionUrl)) {
     Write-Host "Environment: $ConnectionName" -ForegroundColor Gray
-    Write-Host "Run Connect-DataverseWorkspace to sign in, or use the Connect button in the workspace." -ForegroundColor Yellow
 }
-else {
-    Write-Host 'No host connection was supplied. Use Get-DataverseConnection to connect.' -ForegroundColor Yellow
-}
-Write-Host ''
 
 try {
     $null = Import-Module $ModulePath -ErrorAction Stop -WarningAction SilentlyContinue 6>$null
@@ -182,12 +174,12 @@ try {
         Write-RnwoodWorkspaceStatus -State 'connecting'
         try {
             if (-not [string]::IsNullOrWhiteSpace($accessToken)) {
-                Write-Host 'Connecting with the host connection token...' -ForegroundColor Gray
+                Write-Host 'Connecting...' -ForegroundColor Gray
                 # Get-DataverseConnection expects a script block that returns the token.
                 $script:WorkspaceAccessToken = $accessToken
                 $connection = Get-DataverseConnection -Url $ConnectionUrl -AccessToken { $script:WorkspaceAccessToken } -SetAsDefault -ErrorAction Stop
                 Write-RnwoodWorkspaceStatus -State 'connected' -Connection $connection
-                Write-Host 'Connected successfully.' -ForegroundColor Green
+                Write-Host 'OK' -ForegroundColor Green
             }
         }
         catch {
@@ -199,12 +191,22 @@ try {
     if (-not $tokenAttempted) {
         Write-RnwoodWorkspaceStatus -State 'ready'
     }
-    Write-Host 'Module ready. Ctrl+Space completes commands; use the editor for multi-line scripts.' -ForegroundColor DarkGray
-    Write-Host "Confirmation: $($global:ConfirmPreference) (ConfirmPreference). Script runs use the level selected in the editor." -ForegroundColor Green
-    Write-Host "Type `$ConfirmPreference = 'High' in this console to change it here." -ForegroundColor DarkGray
-    Write-Host ''
 }
 catch {
     Write-Host "Failed to import the module: $($_.Exception.Message)" -ForegroundColor Red
     Write-RnwoodWorkspaceStatus -State 'error' -ErrorText $_.Exception.Message
+}
+
+# Tell the worker this console has finished importing the module and connecting.
+# Run and Connect wait for this marker so a script is never injected before the
+# default connection exists.
+$readyFile = [string]$env:RNWOOD_TERMINAL_READY_FILE
+Remove-Item Env:\RNWOOD_TERMINAL_READY_FILE -Force -Confirm:$false -ErrorAction SilentlyContinue
+if (-not [string]::IsNullOrWhiteSpace($readyFile)) {
+    try {
+        New-Item -ItemType Directory -Force -Confirm:$false -Path (Split-Path -Parent $readyFile) | Out-Null
+        [IO.File]::WriteAllText($readyFile, 'ready')
+    }
+    catch {
+    }
 }
