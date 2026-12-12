@@ -791,7 +791,9 @@ kbd {
         width: auto;
         overflow: visible;
     }
+}
 
+@media (max-width: 760px) {
     .workspace-body {
         grid-template-columns: 1fr !important;
         grid-template-rows: minmax(0, 1fr) auto;
