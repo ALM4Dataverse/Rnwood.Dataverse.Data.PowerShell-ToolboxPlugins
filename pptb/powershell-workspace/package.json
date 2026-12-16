@@ -29,7 +29,7 @@
   ],
   "configurations": {
     "repository": "https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins/tree/main/pptb/powershell-workspace",
-    "website": "https://github.com/rnwood/Rnwood.Dataverse.Data.PowerShell",
+    "website": "https://alm4dataverse.github.io/powershell-toolbox/latest/",
     "readmeUrl": "https://raw.githubusercontent.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins/main/pptb/powershell-workspace/README.md"
   },
   "features": {
@@ -48,7 +48,7 @@
       }
     ]
   },
-  "homepage": "https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins",
+  "homepage": "https://alm4dataverse.github.io/powershell-toolbox/latest/",
   "bugs": {
     "url": "https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins/issues"
   },

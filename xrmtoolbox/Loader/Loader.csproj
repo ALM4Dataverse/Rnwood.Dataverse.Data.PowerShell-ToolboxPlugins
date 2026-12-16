@@ -19,7 +19,7 @@
     <IsPackable>true</IsPackable>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <RepositoryUrl>https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins</PackageProjectUrl>
+    <PackageProjectUrl>https://alm4dataverse.github.io/powershell-toolbox/latest/</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <XrmToolBoxVersion>1.2025.10.74</XrmToolBoxVersion>
     <PackageIcon>icon_80.png</PackageIcon>

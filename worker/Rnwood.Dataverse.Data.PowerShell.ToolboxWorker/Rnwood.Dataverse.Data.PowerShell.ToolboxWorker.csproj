@@ -14,7 +14,7 @@
     <Authors>Rob Wood and project contributors</Authors>
     <Description>Script/automate Dataverse actions using the Rnwood.Dataverse.Data.PowerShell module in the Dataverse PowerShell Scripting Workspace worker for Power Platform ToolBox.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins</PackageProjectUrl>
+    <PackageProjectUrl>https://alm4dataverse.github.io/powershell-toolbox/latest/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins</RepositoryUrl>
     <PackageTags>PowerPlatform;ToolBox;Dataverse;PowerShell;PPTB</PackageTags>
     <RollForward>Major</RollForward>

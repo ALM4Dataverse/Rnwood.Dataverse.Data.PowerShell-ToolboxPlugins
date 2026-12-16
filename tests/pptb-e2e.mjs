@@ -64,7 +64,7 @@ const manifest = {
             installedAt: new Date().toISOString(),
             source: "local",
             repository: "https://github.com/ALM4Dataverse/Rnwood.Dataverse.Data.PowerShell-ToolboxPlugins",
-            website: "https://github.com/rnwood/Rnwood.Dataverse.Data.PowerShell",
+            website: "https://alm4dataverse.github.io/powershell-toolbox/latest/",
         },
     ],
 };
