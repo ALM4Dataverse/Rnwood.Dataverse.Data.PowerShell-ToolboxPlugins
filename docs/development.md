@@ -8,6 +8,14 @@ in the same pull request. This applies to both the ToolBox tool and the XrmToolB
 state, including loading, connected, signed-out/sign-in, empty, error and modal states; do not rely on a
 single happy-path screenshot to document a screen.
 
+## Documentation maintenance
+
+Keep `README.md`, `pptb/powershell-workspace/README.md` and the docs-site landing page user-focused,
+accurate and in sync with UI behavior. Follow the
+[user documentation style](../AGENTS.md#user-documentation-style), put implementation and
+maintainer detail in this development guide, and update affected README, screenshot and landing-page
+copy in the same change.
+
 ## Requirements
 
 - Node.js 22 or later and npm 11 or later.
