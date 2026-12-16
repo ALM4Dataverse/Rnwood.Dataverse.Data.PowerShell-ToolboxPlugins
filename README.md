@@ -4,6 +4,8 @@ Script/automate Dataverse actions using the
 [Rnwood.Dataverse.Data.PowerShell](https://github.com/rnwood/Rnwood.Dataverse.Data.PowerShell)
 module inside [Power Platform ToolBox](https://www.powerplatformtoolbox.com/).
 
+Read the documentation at [alm4dataverse.github.io/powershell-toolbox](https://alm4dataverse.github.io/powershell-toolbox/).
+
 The tool is **Dataverse PowerShell Scripting Workspace**. It gives you:
 
 - an interactive PowerShell 7 console with tabs and Ctrl+Space completion;
