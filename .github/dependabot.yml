@@ -1,0 +1,31 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      npm-development:
+        dependency-type: development
+      npm-production:
+        dependency-type: production
+
+  - package-ecosystem: "nuget"
+    directories:
+      - "/shared/Rnwood.Dataverse.Data.PowerShell.ScriptGallery"
+      - "/worker/Rnwood.Dataverse.Data.PowerShell.HostProxy"
+      - "/worker/Rnwood.Dataverse.Data.PowerShell.HostProxy.Client"
+      - "/worker/Rnwood.Dataverse.Data.PowerShell.ToolboxWorker"
+      - "/xrmtoolbox/Host"
+      - "/xrmtoolbox/Loader"
+      - "/xrmtoolbox/Plugin"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
