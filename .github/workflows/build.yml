@@ -58,7 +58,7 @@ jobs:
         shell: pwsh
         run: node tests/completion-host.mjs
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: worker-package
           path: artifacts/worker/*.nupkg
@@ -99,7 +99,7 @@ jobs:
           }
           ./scripts/build-xrmtoolbox.ps1 -Version $version
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: xrmtoolbox-package
           path: artifacts/xrmtoolbox/*.nupkg
